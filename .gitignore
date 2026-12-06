@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Vercel deployment
+.vercel/
+
+# Test coverage & logs
+coverage/
+.nyc_output/
+*.lcov
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Python & Playwright UI smoke test artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+playwright-report/
+test-results/
+preview_v8_*.png
+preview_v10_*.png
+
+# Demo export archives (not for submission)
+co3011-DEMO-NOT-FOR-SUBMISSION-*.zip
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

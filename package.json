@@ -1,0 +1,34 @@
+{
+  "name": "co3011-campus-housing",
+  "version": "10.0.0",
+  "private": true,
+  "description": "Student dormitory management with staff-only CO3011 demo templates, genuine evidence separation and Vercel ZIP exports (Neon/Express)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local server.js",
+    "dev": "node --watch --env-file-if-exists=.env.local server.js",
+    "db:setup": "node --env-file-if-exists=.env.local scripts/setup-db.js",
+    "db:seed-demo": "node --env-file-if-exists=.env.local scripts/seed-demo.js",
+    "db:seed-demo:reset": "node --env-file-if-exists=.env.local scripts/seed-demo.js --reset",
+    "db:clean-demo": "node --env-file-if-exists=.env.local scripts/seed-demo.js --clean",
+    "test": "node --test tests/*.test.js",
+    "test:unit": "node --test tests/unit.test.js",
+    "test:inspections": "node --test tests/inspections.test.js",
+    "test:source": "node --test tests/source.test.js",
+    "test:api": "node --test tests/api.test.js",
+    "test:integration": "node --env-file-if-exists=.env.test --test tests/integration.test.js",
+    "test:coverage": "node --experimental-test-coverage --test tests/*.test.js",
+    "test:ui": "python scripts/visual-smoke.py",
+    "test:ui:interactive": "python scripts/interactive-smoke.py",
+    "check": "node --check server.js && node --check backend/app.js && node --check backend/routes/evidence.js && node --check public/evidence.js && npm run test:unit && npm run test:inspections && npm run test:source && npm run test:evidence",
+    "test:evidence": "node --test tests/evidence.test.js tests/evidence-routes.test.js",
+    "test:ui:evidence": "python scripts/evidence-visual-smoke.py"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "express": "^5.1.0"
+  }
+}
