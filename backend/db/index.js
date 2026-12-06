@@ -8,7 +8,7 @@ let initializing;
 
 export function sqlClient() {
   if (!process.env.DATABASE_URL) {
-    const error = new Error('DATABASE_URL is missing. Configure it in Vercel environment variables.');
+    const error = new Error('Thiếu cấu hình DATABASE_URL. Vui lòng thiết lập trong biến môi trường.');
     error.status = 503;
     throw error;
   }
@@ -264,14 +264,14 @@ async function bootstrap() {
   const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   const pass = process.env.ADMIN_PASSWORD || '';
   if (Boolean(email) !== Boolean(pass)) {
-    throw new Error('Set both ADMIN_EMAIL and ADMIN_PASSWORD (or neither).');
+    throw new Error('Cần thiết lập đồng thời cả ADMIN_EMAIL và ADMIN_PASSWORD (hoặc để trống cả hai).');
   }
   if (email) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('ADMIN_EMAIL is invalid.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('ADMIN_EMAIL không hợp lệ.');
     if (pass.length < 12 || !/[a-z]/i.test(pass) || !/\d/.test(pass) || /REPLACE|CHANGE_ME|EXAMPLE_PASSWORD/i.test(pass)) {
-      throw new Error('ADMIN_PASSWORD must have at least 12 characters including letters and digits.');
+      throw new Error('ADMIN_PASSWORD phải có ít nhất 12 ký tự, bao gồm cả chữ cái và chữ số.');
     }
-    const name = (process.env.ADMIN_NAME || 'Residence Office').trim().slice(0, 80);
+    const name = (process.env.ADMIN_NAME || 'Ban quản lý Khu A').trim().slice(0, 80);
     const existed = await query('SELECT id FROM users WHERE email = $1', [email]);
     if (!existed.length) {
       await query(`INSERT INTO users(name,email,password_hash,role)
@@ -279,9 +279,9 @@ async function bootstrap() {
     }
   }
   if (process.env.SEED_SAMPLE_EVIDENCE === 'true') {
-    if (!email) throw new Error('SEED_SAMPLE_EVIDENCE requires ADMIN_EMAIL and ADMIN_PASSWORD.');
+    if (!email) throw new Error('SEED_SAMPLE_EVIDENCE yêu cầu phải cấu hình ADMIN_EMAIL và ADMIN_PASSWORD.');
     const staff=await query('SELECT id,role FROM users WHERE email=$1',[email]);
-    if (staff[0]?.role!=='staff') throw new Error('SEED_SAMPLE_EVIDENCE requires ADMIN_EMAIL to be a staff account.');
+    if (staff[0]?.role!=='staff') throw new Error('SEED_SAMPLE_EVIDENCE yêu cầu ADMIN_EMAIL phải là tài khoản nhân viên (staff).');
     await seedDemoEvidence(query,Number(staff[0].id));
   }
   if (process.env.SEED_SAMPLE_ROOMS === 'true') {

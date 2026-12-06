@@ -273,7 +273,7 @@ async function seed() {
   })), 'id,email');
   const uid = Object.fromEntries(users.map(u => [u.email.split('@')[0], Number(u.id)]));
   const manager = uid.quanly;
-  for (const r of createdRooms) audit(manager, 'room_created', 'rooms', Number(r.id), `Added room ${r.code} with ${r.capacity} beds`, ago(45));
+  for (const r of createdRooms) audit(manager, 'room_created', 'rooms', Number(r.id), `Thêm phòng ${r.code} (${r.capacity} giường)`, ago(45));
 
   // Applications.
   const apps = await insert('applications', APPLICATIONS.map(a => ({
@@ -285,14 +285,14 @@ async function seed() {
   const appId = Object.fromEntries(apps.map(a => [Number(a.student_id), Number(a.id)]));
   for (const a of APPLICATIONS) {
     const id = appId[uid[a.sv]];
-    audit(uid[a.sv], 'application_submitted', 'applications', id, 'Accommodation application submitted', a.at);
-    if (a.withdrawn) audit(uid[a.sv], 'application_withdrawn', 'applications', id, 'Student withdrew application', a.decided);
+    audit(uid[a.sv], 'application_submitted', 'applications', id, 'Gửi hồ sơ đăng ký nội trú', a.at);
+    if (a.withdrawn) audit(uid[a.sv], 'application_withdrawn', 'applications', id, 'Sinh viên rút hồ sơ đăng ký nội trú', a.decided);
     else if (a.status === 'rejected') {
-      audit(manager, 'application_rejected', 'applications', id, 'Application rejected', a.decided);
-      notify(uid[a.sv], 'Application reviewed', 'Your application was not approved. See the review note.', 'applications', id, a.decided);
+      audit(manager, 'application_rejected', 'applications', id, 'Từ chối hồ sơ đăng ký nội trú', a.decided);
+      notify(uid[a.sv], 'Kết quả xét duyệt hồ sơ nội trú', 'Hồ sơ đăng ký nội trú chưa được chấp thuận. Vui lòng xem ghi chú xét duyệt.', 'applications', id, a.decided);
     } else if (a.room) {
-      audit(manager, 'application_approved', 'applications', id, 'Application approved and room assigned', a.decided);
-      notify(uid[a.sv], 'Accommodation approved', 'Your room assignment is now available.', 'applications', id, a.decided);
+      audit(manager, 'application_approved', 'applications', id, 'Duyệt hồ sơ và xếp phòng nội trú', a.decided);
+      notify(uid[a.sv], 'Hồ sơ nội trú đã được duyệt', 'Bạn đã được xếp phòng ở. Vui lòng xem chi tiết phân phòng trong ứng dụng.', 'applications', id, a.decided);
     }
   }
 
@@ -305,12 +305,12 @@ async function seed() {
   const changeId = Object.fromEntries(changes.map(c => [Number(c.student_id), Number(c.id)]));
   for (const c of HOUSING_CHANGES) {
     const id = changeId[uid[c.sv]];
-    audit(uid[c.sv], 'housing_change_requested', 'housing_changes', id, `${c.kind} requested`, c.at);
+    audit(uid[c.sv], 'housing_change_requested', 'housing_changes', id, `Gửi yêu cầu ${c.kind === 'transfer' ? 'chuyển phòng' : 'trả phòng'}`, c.at);
     if (c.status === 'pending') continue;
     const verb = c.status === 'approved' ? 'approve' : 'reject';
-    audit(manager, `housing_change_${c.status}`, 'housing_changes', id, `${c.kind} ${verb}d`, c.decided);
-    notify(uid[c.sv], 'Housing change reviewed',
-      `Your ${c.kind === 'transfer' ? 'room transfer' : 'move-out'} request has been ${verb === 'approve' ? 'approved' : 'declined'}.`,
+    audit(manager, `housing_change_${c.status}`, 'housing_changes', id, `${verb === 'approve' ? 'Duyệt' : 'Từ chối'} yêu cầu ${c.kind === 'transfer' ? 'chuyển phòng' : 'trả phòng'}`, c.decided);
+    notify(uid[c.sv], 'Kết quả yêu cầu chuyển / trả phòng',
+      `Yêu cầu ${c.kind === 'transfer' ? 'chuyển phòng' : 'trả phòng'} của bạn đã ${verb === 'approve' ? 'được chấp thuận' : 'bị từ chối'}.`,
       'housing_changes', id, c.decided);
   }
 
@@ -349,22 +349,30 @@ async function seed() {
   const requestId = Object.fromEntries(requests.map(r => [r.title, Number(r.id)]));
   const messages = [];
   const feedback = [];
+  const statusVi = { open: 'mới tiếp nhận', in_progress: 'đang xử lý', resolved: 'đã hoàn tất' };
+  const prioVi = { low: 'thấp', normal: 'bình thường', high: 'khẩn' };
+  const catVi = {
+    maintenance: 'sửa chữa', cleaning: 'vệ sinh', other: 'hỗ trợ khác',
+    residence_certificate: 'xác nhận nội trú', resident_card: 'cấp lại thẻ nội trú',
+    late_return: 'về trễ / ra sớm', semester_payment: 'đóng phí học kỳ',
+    equipment_move: 'mang thiết bị ra/vào', security: 'an ninh'
+  };
   for (const r of REQUESTS) {
     const id = requestId[r.title];
-    audit(uid[r.sv], 'request_submitted', 'requests', id, `Submitted ${r.category} request`, r.at);
-    for (const staffId of staffIds) notify(staffId, 'New resident request', `${r.title.slice(0, 85)} · request #${id}`, 'requests', id, r.at);
+    audit(uid[r.sv], 'request_submitted', 'requests', id, `Gửi yêu cầu ${catVi[r.category] || r.category}`, r.at);
+    for (const staffId of staffIds) notify(staffId, 'Yêu cầu Một cửa mới', `${r.title.slice(0, 85)} · yêu cầu #${id}`, 'requests', id, r.at);
     if (r.handled) {
-      audit(uid[r.staff], 'request_updated', 'requests', id, `Request status: ${r.status}; priority: ${r.priority}`, r.handled);
-      notify(uid[r.sv], 'Request updated', `Your service request #${id} is now ${r.status.replace('_', ' ')}.`, 'requests', id, r.handled);
+      audit(uid[r.staff], 'request_updated', 'requests', id, `Trạng thái: ${statusVi[r.status] || r.status}; ưu tiên: ${prioVi[r.priority] || r.priority}`, r.handled);
+      notify(uid[r.sv], 'Cập nhật yêu cầu Một cửa', `Yêu cầu dịch vụ #${id} của bạn hiện ở trạng thái ${statusVi[r.status] || r.status}.`, 'requests', id, r.handled);
     }
     for (const [author, at, message] of r.messages || []) {
       messages.push({ request_id: id, author_id: uid[author], message, created_at: at });
-      if (author !== r.sv) notify(uid[r.sv], 'New reply from residence office', `A staff member replied to request #${id}.`, 'requests', id, at);
+      if (author !== r.sv) notify(uid[r.sv], 'Phản hồi mới từ Ban quản lý', `Cán bộ quản lý đã phản hồi yêu cầu #${id} của bạn.`, 'requests', id, at);
     }
     if (r.feedback) {
       const at = later(r.handled, 3);
       feedback.push({ request_id: id, student_id: uid[r.sv], rating: r.feedback[0], comment: r.feedback[1], created_at: at });
-      audit(uid[r.sv], 'service_rated', 'requests', id, `Feedback rating ${r.feedback[0]}/5`, at);
+      audit(uid[r.sv], 'service_rated', 'requests', id, `Đánh giá dịch vụ ${r.feedback[0]}/5 sao`, at);
     }
   }
   await insert('request_messages', messages.sort((a, b) => a.created_at.localeCompare(b.created_at)));
@@ -377,8 +385,8 @@ async function seed() {
   })), 'id,title,status');
   for (const n of notices) {
     const at = ANNOUNCEMENTS.find(x => x.title === n.title).at;
-    audit(manager, 'announcement_published', 'announcements', Number(n.id), `Published ${n.title}`, at);
-    if (n.status === 'archived') audit(manager, 'announcement_status_changed', 'announcements', Number(n.id), `archived: ${n.title}`, later(at, 24 * 14));
+    audit(manager, 'announcement_published', 'announcements', Number(n.id), `Đăng thông báo: ${n.title}`, at);
+    if (n.status === 'archived') audit(manager, 'announcement_status_changed', 'announcements', Number(n.id), `Lưu trữ: ${n.title}`, later(at, 24 * 14));
   }
 
   // Room condition reports.
@@ -389,7 +397,7 @@ async function seed() {
   inspections.forEach(({ id }, i) => {
     const [sv, , states, , at] = INSPECTIONS[i];
     audit(uid[sv], 'room_inspection_recorded', 'room_inspections', Number(id),
-      `Resident inspection; ${states.filter(s => s === 'issue').length} areas need attention`, at);
+      `Ghi phiếu kiểm tra phòng; ${states.filter(s => s === 'issue').length} hạng mục cần xử lý`, at);
   });
 
   // Oldest first, so id order matches time order in id-sorted lists.

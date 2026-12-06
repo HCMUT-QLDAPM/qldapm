@@ -5,23 +5,23 @@ import { randomBytes } from 'node:crypto';
 
 export function registerAuthRoutes(app, { query, audit, notify, passwordHash }) {
   app.post('/api/auth/register', async (req, res) => {
-    const name = requiredText(req.body.name, 'Name', 2, 80);
+    const name = requiredText(req.body.name, 'Họ và tên', 2, 80);
     const email = requiredText(req.body.email, 'Email', 5, 160).toLowerCase();
-    if (!validEmail(email)) fail(400, 'Invalid email address.');
-    if (!validPassword(req.body.password)) fail(400, 'Use 8-128 password characters, including letters and digits.');
+    if (!validEmail(email)) fail(400, 'Địa chỉ email không hợp lệ.');
+    if (!validPassword(req.body.password)) fail(400, 'Mật khẩu phải từ 8–128 ký tự, bao gồm cả chữ cái và chữ số.');
     const rows = await query(`INSERT INTO users(name,email,password_hash,role)
       VALUES($1,$2,$3,'student') ON CONFLICT (email) DO NOTHING RETURNING id`,
     [name, email, passwordHash(req.body.password)]);
-    if (!rows.length) fail(409, 'Email already registered.');
-    res.status(201).json({ message: 'Account created. Sign in to continue.' });
+    if (!rows.length) fail(409, 'Email này đã được đăng ký.');
+    res.status(201).json({ message: 'Tạo tài khoản thành công. Vui lòng đăng nhập để tiếp tục.' });
   });
 
   app.post('/api/auth/login', async (req, res) => {
     const email = requiredText(req.body.email, 'Email', 3, 160).toLowerCase();
     const password = req.body.password;
-    if (typeof password !== 'string' || !password.length || password.length > 200) fail(400, 'Password is required.');
+    if (typeof password !== 'string' || !password.length || password.length > 200) fail(400, 'Vui lòng nhập mật khẩu.');
     const locked = await query('SELECT locked_until FROM login_attempts WHERE email=$1 AND locked_until > now()', [email]);
-    if (locked.length) fail(429, 'Too many failed attempts. Try again in 15 minutes.');
+    if (locked.length) fail(429, 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
     const rows = await query('SELECT * FROM users WHERE email=$1', [email]);
     const user = rows[0];
     if (!user || !verifyPassword(password, user.password_hash)) {
@@ -31,7 +31,7 @@ export function registerAuthRoutes(app, { query, audit, notify, passwordHash }) 
           locked_until=CASE WHEN login_attempts.updated_at >= now()-interval '15 minutes' AND login_attempts.attempts>=4
             THEN now()+interval '15 minutes' ELSE NULL END,
           updated_at=now()`, [email]);
-      fail(401, 'Invalid email or password.');
+      fail(401, 'Email hoặc mật khẩu không đúng.');
     }
     await query('DELETE FROM login_attempts WHERE email=$1', [email]);
     const token = randomBytes(48).toString('hex');
@@ -47,12 +47,12 @@ export function registerAuthRoutes(app, { query, audit, notify, passwordHash }) 
       await query('DELETE FROM sessions WHERE token_hash=$1', [tokenHash(token)]);
     }
     res.set('Set-Cookie', sessionCookie('', req, 0));
-    res.json({ message: 'Signed out.' });
+    res.json({ message: 'Đã đăng xuất.' });
   });
 
   app.patch('/api/me', async (req, res) => {
     const user = requireUser(req);
-    const name = requiredText(req.body.name, 'Name', 2, 80);
+    const name = requiredText(req.body.name, 'Họ và tên', 2, 80);
     await query('UPDATE users SET name=$1 WHERE id=$2', [name, user.id]);
     res.json({ user: { ...user, name } });
   });
@@ -61,14 +61,14 @@ export function registerAuthRoutes(app, { query, audit, notify, passwordHash }) 
     const user = requireUser(req);
     const current = req.body.current_password;
     const next = req.body.new_password;
-    if (typeof current !== 'string' || !validPassword(next, 10)) fail(400, 'New password must contain 10-128 characters with letters and digits.');
-    if (current === next) fail(400, 'Choose a different password.');
+    if (typeof current !== 'string' || !validPassword(next, 10)) fail(400, 'Mật khẩu mới phải có từ 10–128 ký tự, bao gồm chữ cái và chữ số.');
+    if (current === next) fail(400, 'Vui lòng chọn mật khẩu mới khác mật khẩu hiện tại.');
     const rows = await query('SELECT password_hash FROM users WHERE id=$1', [user.id]);
-    if (!verifyPassword(current, rows[0].password_hash)) fail(403, 'Current password is incorrect.');
+    if (!verifyPassword(current, rows[0].password_hash)) fail(403, 'Mật khẩu hiện tại không đúng.');
     await query('UPDATE users SET password_hash=$1 WHERE id=$2', [passwordHash(next), user.id]);
     const currentToken = parseCookies(req).session;
     await query('DELETE FROM sessions WHERE user_id=$1 AND token_hash <> $2', [user.id, tokenHash(currentToken)]);
-    await audit(user.id, 'password_changed', 'users', user.id, 'Account password updated');
-    res.json({ message: 'Password updated. Other sessions have been signed out.' });
+    await audit(user.id, 'password_changed', 'users', user.id, 'Đã đổi mật khẩu tài khoản');
+    res.json({ message: 'Đã cập nhật mật khẩu. Các phiên đăng nhập khác đã được đăng xuất.' });
   });
 }

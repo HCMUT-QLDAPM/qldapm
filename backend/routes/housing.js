@@ -22,16 +22,16 @@ export function registerHousingRoutes(app, { query, audit, notify }) {
     const user=requireUser(req,'student');
     const { kind, reason, target } = housingChangeFields(req.body);
     const allocations=await query('SELECT room_id FROM allocations WHERE student_id=$1',[user.id]);
-    if (!allocations.length) fail(409,'You need an active room assignment to submit a housing change.');
+    if (!allocations.length) fail(409,'Bạn cần đang được xếp phòng mới có thể gửi yêu cầu chuyển hoặc trả phòng.');
     if (kind==='transfer') {
-      if (allocations[0].room_id===target) fail(400,'Choose a different room.');
+      if (allocations[0].room_id===target) fail(400,'Vui lòng chọn phòng khác với phòng hiện tại.');
       const rooms=await query('SELECT id FROM rooms WHERE id=$1 AND active AND occupied<capacity',[target]);
-      if (!rooms.length) fail(409,'Selected room is no longer available.');
+      if (!rooms.length) fail(409,'Phòng bạn chọn hiện không còn giường trống.');
     }
     const rows=await query(`INSERT INTO housing_changes(student_id,kind,target_room_id,reason)
       VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`,[user.id,kind,target,reason]);
-    if (!rows.length) fail(409,'You already have a pending housing change.');
-    await audit(user.id,'housing_change_requested','housing_changes',rows[0].id,`${kind} requested`);
+    if (!rows.length) fail(409,'Bạn đang có một yêu cầu chuyển/trả phòng chờ duyệt.');
+    await audit(user.id,'housing_change_requested','housing_changes',rows[0].id,`Gửi yêu cầu ${kind==='transfer'?'chuyển phòng':'trả phòng'}`);
     res.status(201).json({ id:rows[0].id });
   });
   app.post('/api/housing-changes/:id/cancel', async (req,res) => {
@@ -39,22 +39,22 @@ export function registerHousingRoutes(app, { query, audit, notify }) {
     const id=safeId(req.params.id);
     const rows=await query(`UPDATE housing_changes SET status='cancelled',updated_at=now()
       WHERE id=$1 AND student_id=$2 AND status='pending' RETURNING id`,[id,user.id]);
-    if (!rows.length) fail(409,'Only your pending request may be cancelled.');
-    await audit(user.id,'housing_change_cancelled','housing_changes',id,'Student cancelled request');
-    res.json({ message:'Housing change cancelled.' });
+    if (!rows.length) fail(409,'Chỉ có thể hủy yêu cầu đang chờ duyệt của bạn.');
+    await audit(user.id,'housing_change_cancelled','housing_changes',id,'Sinh viên hủy yêu cầu chuyển/trả phòng');
+    res.json({ message:'Đã hủy yêu cầu chuyển/trả phòng.' });
   });
   app.post('/api/housing-changes/:id/decision', async (req,res) => {
     const user=requireUser(req,'staff');
     const id=safeId(req.params.id);
-    const decision=oneOf(req.body.decision,['approve','reject'],'decision');
-    const note=requiredText(req.body.review_note??'','Review note',decision==='reject'?5:0,1000);
+    const decision=oneOf(req.body.decision,['approve','reject'],'Quyết định xét duyệt');
+    const note=requiredText(req.body.review_note??'','Ghi chú xét duyệt',decision==='reject'?5:0,1000);
     let rows;
     if (decision==='reject') {
       rows=await query(`UPDATE housing_changes SET status='rejected',review_note=$1,reviewed_by=$2,updated_at=now()
         WHERE id=$3 AND status='pending' RETURNING id,student_id,kind`,[note,user.id,id]);
     } else {
       const request=await query('SELECT kind FROM housing_changes WHERE id=$1 AND status=$2',[id,'pending']);
-      if (!request.length) fail(409,'Housing change already processed or not found.');
+      if (!request.length) fail(409,'Yêu cầu chuyển/trả phòng đã được xử lý hoặc không tồn tại.');
       if (request[0].kind==='transfer') {
         rows=await query(`WITH eligible AS MATERIALIZED (
           SELECT c.id,c.student_id,c.target_room_id,a.id AS allocation_id,a.room_id AS old_room_id
@@ -105,12 +105,12 @@ export function registerHousingRoutes(app, { query, audit, notify }) {
         ) SELECT * FROM reviewed`,[id,user.id,note]);
       }
     }
-    if (!rows?.length) fail(409,'Cannot process this request. Check current assignment and room availability.');
+    if (!rows?.length) fail(409,'Không thể xử lý yêu cầu này. Vui lòng kiểm tra lại phân phòng hiện tại và số giường trống.');
     await audit(user.id,decision==='approve'?'housing_change_approved':'housing_change_rejected',
-      'housing_changes',id,`${rows[0].kind} ${decision}d`);
-    await notify(rows[0].student_id,'Housing change reviewed',
-      `Your ${rows[0].kind==='transfer'?'room transfer':'move-out'} request has been ${decision==='approve'?'approved':'declined'}.`,
+      'housing_changes',id,`${decision==='approve'?'Duyệt':'Từ chối'} yêu cầu ${rows[0].kind==='transfer'?'chuyển phòng':'trả phòng'}`);
+    await notify(rows[0].student_id,'Kết quả yêu cầu chuyển / trả phòng',
+      `Yêu cầu ${rows[0].kind==='transfer'?'chuyển phòng':'trả phòng'} của bạn đã ${decision==='approve'?'được chấp thuận':'bị từ chối'}.`,
       'housing_changes',id);
-    res.json({ message:'Housing change reviewed.' });
+    res.json({ message:'Đã xử lý yêu cầu chuyển/trả phòng.' });
   });
 }

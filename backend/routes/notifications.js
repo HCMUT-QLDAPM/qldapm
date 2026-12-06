@@ -14,12 +14,12 @@ export function registerNotificationsRoutes(app, { query, audit, notify }) {
     const id = safeId(req.params.id);
     const rows = await query(`UPDATE notifications SET read_at=COALESCE(read_at,now())
       WHERE id=$1 AND user_id=$2 RETURNING id`, [id,user.id]);
-    if (!rows.length) fail(404, 'Notification not found.');
-    res.json({ message:'Notification read.' });
+    if (!rows.length) fail(404, 'Không tìm thấy thông báo.');
+    res.json({ message:'Đã đánh dấu đã đọc.' });
   });
   app.post('/api/notifications/read-all', async (req, res) => {
     const user = requireUser(req);
     await query(`UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL`, [user.id]);
-    res.json({ message:'Notifications marked as read.' });
+    res.json({ message:'Đã đánh dấu đọc tất cả thông báo.' });
   });
 }

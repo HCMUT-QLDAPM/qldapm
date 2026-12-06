@@ -6,13 +6,13 @@ export const INSPECTION_FIELDS = Object.freeze([
 const CONDITIONS = new Set(['ok', 'issue', 'unchecked']);
 
 export function validateInspection(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Invalid inspection form.');
+  if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Dữ liệu phiếu kiểm tra không hợp lệ.');
   const conditions = INSPECTION_FIELDS.map(field => {
     const value = body[field];
-    if (!CONDITIONS.has(value)) fail(400, `Invalid condition for ${field}.`);
+    if (!CONDITIONS.has(value)) fail(400, `Tình trạng hạng mục ${field} không hợp lệ.`);
     return value;
   });
-  const note = requiredText(body.note ?? '', 'Inspection note', 0, 1000);
+  const note = requiredText(body.note ?? '', 'Ghi chú kiểm tra', 0, 1000);
   return { conditions, note };
 }
 
@@ -38,9 +38,9 @@ export function registerRoomInspectionsRoutes(app, { query, audit }) {
       SELECT a.student_id,a.room_id,$2,$3,$4,$5,$6,$7
       FROM allocations a WHERE a.student_id=$1 RETURNING id`,
     [user.id,...conditions,note]);
-    if (!result.length) fail(409, 'You need an assigned room before inspecting it.');
+    if (!result.length) fail(409, 'Bạn cần được xếp phòng trước khi gửi phiếu kiểm tra phòng.');
     await audit(user.id,'room_inspection_recorded','room_inspections',result[0].id,
-      `Resident inspection; ${conditions.filter(x=>x==='issue').length} areas need attention`);
+      `Ghi phiếu kiểm tra phòng; ${conditions.filter(x=>x==='issue').length} hạng mục cần xử lý`);
     res.status(201).json({id:result[0].id});
   });
 }

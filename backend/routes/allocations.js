@@ -29,13 +29,13 @@ export function registerAllocationsRoutes(app, { query, audit, notify }) {
       WHERE a.student_id=historical.student_id AND a.status='approved' RETURNING a.id
     ), cancelled_changes AS (
       UPDATE housing_changes c SET status='cancelled',updated_at=now(),
-        review_note='Assignment ended by residence staff',reviewed_by=$2
+        review_note='Ban quản lý đã kết thúc phân phòng',reviewed_by=$2
       FROM historical h WHERE c.student_id=h.student_id AND c.status='pending' RETURNING c.id
     ) SELECT historical.student_id,(SELECT id FROM closed LIMIT 1) AS application_id FROM historical`, [id,user.id]);
-    if (!rows.length) fail(404, 'Allocation not found.');
-    await audit(user.id, 'student_checked_out', 'allocations', id, 'Room assignment ended');
-    if (rows[0].application_id) await notify(rows[0].student_id, 'Check-out recorded', 'Your room assignment has ended.', 'applications', rows[0].application_id);
-    res.json({ message: 'Student checked out.' });
+    if (!rows.length) fail(404, 'Không tìm thấy thông tin phân phòng.');
+    await audit(user.id, 'student_checked_out', 'allocations', id, 'Kết thúc phân phòng (trả phòng)');
+    if (rows[0].application_id) await notify(rows[0].student_id, 'Xác nhận trả phòng', 'Thông tin phân phòng nội trú của bạn đã kết thúc.', 'applications', rows[0].application_id);
+    res.json({ message: 'Đã ghi nhận trả phòng cho sinh viên.' });
   });
   app.get('/api/allocations/history', async (req, res) => {
     requireUser(req, 'staff');

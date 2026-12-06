@@ -13,27 +13,27 @@ export class ApiError extends Error {
 export function fail(status, message) { throw new ApiError(status, message); }
 export function requiredText(value, label, min = 1, max = 200) {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max) {
-    fail(400, `${label} must contain ${min}-${max} characters.`);
+    fail(400, min === 0 ? `${label} không được vượt quá ${max} ký tự.` : `${label} phải có từ ${min} đến ${max} ký tự.`);
   }
   return value.trim();
 }
 export function safeId(value) {
-  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[1-9]\d*$/.test(value))) fail(400, 'Invalid ID.');
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[1-9]\d*$/.test(value))) fail(400, 'Mã định danh không hợp lệ.');
   const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647) fail(400, 'Invalid ID.');
+  if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647) fail(400, 'Mã định danh không hợp lệ.');
   return number;
 }
 export function optionalId(value) { return value == null || value === '' ? null : safeId(value); }
 export function integer(value, label, min, max) {
-  if (typeof value === 'string' && !/^-?\d+$/.test(value)) fail(400, `${label} must be an integer from ${min} to ${max}.`);
+  if (typeof value === 'string' && !/^-?\d+$/.test(value)) fail(400, `${label} phải là số nguyên từ ${min} đến ${max}.`);
   const number = Number(value);
   if (typeof value === 'boolean' || value === '' || value === null || value === undefined || !Number.isInteger(number) || number < min || number > max) {
-    fail(400, `${label} must be an integer from ${min} to ${max}.`);
+    fail(400, `${label} phải là số nguyên từ ${min} đến ${max}.`);
   }
   return number;
 }
 export function oneOf(value, options, label) {
-  if (!options.includes(value)) fail(400, `Invalid ${label}.`);
+  if (!options.includes(value)) fail(400, `${label} không hợp lệ.`);
   return value;
 }
 export function validEmail(value) {
@@ -65,7 +65,7 @@ export function sessionCookie(value, req, maxAge = SESSION_SECONDS) {
   return `session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 export function requireUser(req, role) {
-  if (!req.user) fail(401, 'Please sign in.');
-  if (role && req.user.role !== role) fail(403, 'Not permitted for your role.');
+  if (!req.user) fail(401, 'Vui lòng đăng nhập để tiếp tục.');
+  if (role && req.user.role !== role) fail(403, 'Tài khoản của bạn không có quyền thực hiện thao tác này.');
   return req.user;
 }

@@ -17,17 +17,17 @@ export function registerApplicationsRoutes(app, { query, audit, notify }) {
   });
   app.post('/api/applications', async (req, res) => {
     const user = requireUser(req, 'student');
-    const note = req.body.note === undefined ? '' : requiredText(req.body.note, 'Note', 0, MAX_NOTES);
+    const note = req.body.note === undefined ? '' : requiredText(req.body.note, 'Ghi chú', 0, MAX_NOTES);
     const preferred = optionalId(req.body.preferred_room_id);
     if (preferred !== null) {
       const available = await query('SELECT id FROM rooms WHERE id=$1 AND active=true', [preferred]);
-      if (!available.length) fail(400, 'Preferred room is not active.');
+      if (!available.length) fail(400, 'Phòng nguyện vọng hiện không hoạt động.');
     }
     const rows = await query(`INSERT INTO applications(student_id,note,preferred_room_id)
       SELECT $1,$2,$3 WHERE NOT EXISTS (SELECT 1 FROM allocations WHERE student_id=$1)
       ON CONFLICT DO NOTHING RETURNING id`, [user.id,note,preferred]);
-    if (!rows.length) fail(409, 'You already have an active application or a room assignment.');
-    await audit(user.id, 'application_submitted', 'applications', rows[0].id, 'Accommodation application submitted');
+    if (!rows.length) fail(409, 'Bạn đang có hồ sơ chờ xử lý hoặc đã được xếp phòng.');
+    await audit(user.id, 'application_submitted', 'applications', rows[0].id, 'Gửi hồ sơ đăng ký nội trú');
     res.status(201).json({ id:rows[0].id });
   });
   app.post('/api/applications/:id/cancel', async (req, res) => {
@@ -35,18 +35,18 @@ export function registerApplicationsRoutes(app, { query, audit, notify }) {
     const id = safeId(req.params.id);
     const rows = await query(`UPDATE applications SET status='closed',withdrawn=true,updated_at=now()
       WHERE id=$1 AND student_id=$2 AND status='pending' RETURNING id`, [id,user.id]);
-    if (!rows.length) fail(409, 'Only your pending application can be withdrawn.');
-    await audit(user.id, 'application_withdrawn', 'applications', id, 'Student withdrew application');
-    res.json({ message: 'Application withdrawn.' });
+    if (!rows.length) fail(409, 'Chỉ có thể rút hồ sơ đang chờ duyệt của bạn.');
+    await audit(user.id, 'application_withdrawn', 'applications', id, 'Sinh viên rút hồ sơ đăng ký nội trú');
+    res.json({ message: 'Đã rút hồ sơ đăng ký.' });
   });
   app.post('/api/applications/:id/decision', async (req, res) => {
     const user = requireUser(req, 'staff');
     const id = safeId(req.params.id);
-    const decision = oneOf(req.body.decision, ['approve', 'reject'], 'decision');
-    const note = req.body.review_note === undefined ? '' : requiredText(req.body.review_note, 'Review note', 0, MAX_NOTES);
+    const decision = oneOf(req.body.decision, ['approve', 'reject'], 'Quyết định xét duyệt');
+    const note = req.body.review_note === undefined ? '' : requiredText(req.body.review_note, 'Ghi chú xét duyệt', 0, MAX_NOTES);
     let rows;
     if (decision === 'reject') {
-      if (note.length < 3) fail(400, 'Give a brief reason for rejection.');
+      if (note.length < 3) fail(400, 'Vui lòng nhập lý do từ chối ngắn gọn (ít nhất 3 ký tự).');
       rows = await query(`UPDATE applications SET status='rejected',reviewer_id=$1,
         review_note=$2,updated_at=now() WHERE id=$3 AND status='pending' RETURNING id,student_id`, [user.id,note,id]);
     } else {
@@ -72,12 +72,12 @@ export function registerApplicationsRoutes(app, { query, audit, notify }) {
         RETURNING a.id,a.student_id
       ) SELECT id,student_id FROM reviewed`, [id,roomId,user.id,note]);
     }
-    if (!rows.length) fail(409, 'Application already reviewed, student allocated, or room inactive/full.');
+    if (!rows.length) fail(409, 'Hồ sơ đã được xét duyệt, sinh viên đã có phòng hoặc phòng đã đầy / tạm dừng.');
     await audit(user.id, decision === 'approve' ? 'application_approved' : 'application_rejected', 'applications', id,
-      decision === 'approve' ? 'Application approved and room assigned' : 'Application rejected');
-    await notify(rows[0].student_id, decision === 'approve' ? 'Accommodation approved' : 'Application reviewed',
-      decision === 'approve' ? 'Your room assignment is now available.' : 'Your application was not approved. See the review note.',
+      decision === 'approve' ? 'Duyệt hồ sơ và xếp phòng nội trú' : 'Từ chối hồ sơ đăng ký nội trú');
+    await notify(rows[0].student_id, decision === 'approve' ? 'Hồ sơ nội trú đã được duyệt' : 'Kết quả xét duyệt hồ sơ nội trú',
+      decision === 'approve' ? 'Bạn đã được xếp phòng ở. Vui lòng xem chi tiết phân phòng trong ứng dụng.' : 'Hồ sơ đăng ký nội trú chưa được chấp thuận. Vui lòng xem ghi chú xét duyệt.',
       'applications', id);
-    res.json({ message: 'Application reviewed.' });
+    res.json({ message: 'Đã lưu kết quả xét duyệt hồ sơ.' });
   });
 }

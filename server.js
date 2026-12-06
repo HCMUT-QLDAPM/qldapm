@@ -12,11 +12,11 @@ if (!process.env.VERCEL) {
   app.listen(port, '0.0.0.0', (error) => {
     if (error) {
       console.error(error.code === 'EADDRINUSE'
-        ? `Port ${port} is already in use by another app. Set PORT=<other port> in .env.local.`
+        ? `Cổng ${port} đang được sử dụng bởi ứng dụng khác. Hãy đặt PORT=<cổng khác> trong .env.local.`
         : error);
       process.exit(1);
     }
-    console.log(`Campus Housing API on http://localhost:${port}`);
+    console.log(`Cổng nội trú KTX Khu A đang chạy tại http://localhost:${port}`);
   });
 }
 

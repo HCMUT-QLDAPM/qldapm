@@ -26,7 +26,7 @@ export function registerAnnouncementsRoutes(app, { query, audit, notify }) {
     const rows = await query(`INSERT INTO announcements(title,body,audience,building,pinned,expires_at,created_by)
       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
       [title,body,audience,building,pinned,expires,user.id]);
-    await audit(user.id,'announcement_published','announcements',rows[0].id,`Published ${title}`);
+    await audit(user.id,'announcement_published','announcements',rows[0].id,`Đăng thông báo: ${title}`);
     res.status(201).json({ id:rows[0].id });
   });
   app.put('/api/announcements/:id', async (req,res) => {
@@ -36,19 +36,19 @@ export function registerAnnouncementsRoutes(app, { query, audit, notify }) {
     const rows = await query(`UPDATE announcements SET title=$1,body=$2,audience=$3,building=$4,
       pinned=$5,expires_at=$6,updated_at=now() WHERE id=$7 RETURNING id`,
       [title,body,audience,building,pinned,expires,id]);
-    if (!rows.length) fail(404,'Announcement not found.');
-    await audit(user.id,'announcement_updated','announcements',id,`Updated ${title}`);
-    res.json({ message:'Announcement updated.' });
+    if (!rows.length) fail(404,'Không tìm thấy thông báo.');
+    await audit(user.id,'announcement_updated','announcements',id,`Cập nhật thông báo: ${title}`);
+    res.json({ message:'Đã cập nhật thông báo.' });
   });
   app.post('/api/announcements/:id/status', async (req,res) => {
     const user = requireUser(req,'staff');
     const id = safeId(req.params.id);
-    const status = oneOf(req.body.status,['published','archived'],'announcement status');
+    const status = oneOf(req.body.status,['published','archived'],'Trạng thái thông báo');
     const rows = await query(`UPDATE announcements SET status=$1,updated_at=now()
       WHERE id=$2 AND ($1::varchar='archived' OR expires_at IS NULL OR expires_at>now())
       RETURNING id,title`, [status,id]);
-    if (!rows.length) fail(409,'Announcement not found or expired. Edit its expiry before republishing.');
-    await audit(user.id,'announcement_status_changed','announcements',id,`${status}: ${rows[0].title}`);
-    res.json({ message:'Announcement status updated.' });
+    if (!rows.length) fail(409,'Không tìm thấy thông báo hoặc thông báo đã hết hạn. Vui lòng chỉnh lại hạn hiển thị trước khi đăng lại.');
+    await audit(user.id,'announcement_status_changed','announcements',id,`${status==='published'?'Đăng lại':'Lưu trữ'}: ${rows[0].title}`);
+    res.json({ message:'Đã cập nhật trạng thái thông báo.' });
   });
 }

@@ -57,7 +57,7 @@ activities.forEach(([id,pid,title,start,finish,planned,deps,owner])=>add(`activi
  ['CP01','P01','PM','Scope và acceptance được client xác nhận','Nếu chưa duyệt: hỏi lại và cập nhật scope'],
  ['CP02','P04','Backend reviewer','Schema, validation và phân quyền vượt qua test','Nếu chưa đạt: sửa transaction/constraint'],
  ['CP03','P05','QA reviewer','Bộ test chạy trên Neon test branch có log','Nếu chưa đạt: sửa bug, chạy lại và lưu minh chứng']
-].forEach(([id,pid,reviewer,criteria,fallback])=>add(`checkpoint-${id}`,'checkpoint',`${id} Review gate`,{
+].forEach(([id,pid,reviewer,criteria,fallback])=>add(`checkpoint-${id}`,'checkpoint',`${id} Mốc rà soát`,{
  checkpoint_id:id,product_id:pid,reviewer:`${reviewer} (chưa xác định người thật)`,criteria:`${marker} ${criteria}`,status:'not_started',result:'CHƯA ĐÁNH GIÁ',fallback,reference:'Biên bản review thật: chưa có'
 }));
 [
@@ -100,7 +100,7 @@ add('change-01','change','Ví dụ biểu mẫu phân tích thay đổi',{
 ].forEach(([oid,pid,aid,resource,rid,tid,cp])=>add(`trace-${oid}`,'traceability',`Mô hình liên kết ${oid} → ${pid}`,{
  objective_id:oid,product_id:pid,activity_id:aid,resource,risk_id:rid,test_id:tid,checkpoint_id:cp,note:`${marker} Ma trận liên kết THAM KHẢO, cần đối chiếu với baseline và test thực tế.`
 }));
-add('baseline-v1','baseline','Project Baseline V1.0 – bản nháp mẫu',{
+add('baseline-v1','baseline','Baseline dự án V1.0 – bản nháp mẫu',{
  version:'V1.0',status:'draft',scope:`${marker} Dự thảo: đăng ký, duyệt, phân phòng, dịch vụ và báo cáo; không tích hợp thanh toán thực.`,
  schedule:'Ví dụ từ 02/11 đến 05/12/2026; cần chốt theo lịch LMS và khả năng nguồn lực thực.',planned_hours:132,planned_cost:0,
  quality:'Đề xuất: xác minh RBAC, capacity, API workflow, zero critical bugs ở release.',reference:'Mẫu chưa được phê duyệt; V1.0 thật phải được client/team duyệt'
@@ -118,7 +118,7 @@ add('baseline-v1','baseline','Project Baseline V1.0 – bản nháp mẫu',{
  ['repository','Đường dẫn repository cần nhóm nhập và xác minh'],
  ['demo','Đường dẫn Vercel + kịch bản demo; phải tự kiểm chứng'],
  ['report','Final report PDF, cần phân tích planned-vs-actual bằng số thật']
-].forEach(([type,description])=>add(`artifact-${type}`,'artifact',`Artifact mẫu: ${type.toUpperCase()}`,{
+].forEach(([type,description])=>add(`artifact-${type}`,'artifact',`Tài liệu mẫu: ${type.toUpperCase()}`,{
  artifact_type:type,description:`${marker} ${description}`,owner:'Chưa gán người phụ trách',reference:'KHÔNG CÓ FILE ĐÍNH KÈM – bổ sung tài liệu nhóm đã tạo',review_status:'draft'
 }));
 [
@@ -132,7 +132,7 @@ add('baseline-v1','baseline','Project Baseline V1.0 – bản nháp mẫu',{
 ].forEach(([topic,title])=>add(`closure-${topic}`,'closure',`${topic} – ${title}`,{
  topic,outcome:`${marker} CHƯA ĐẾN GIAI ĐOẠN TỔNG KẾT: ${title}`,evidence:'Chưa có kết quả hoặc biên bản nghiệm thu thực tế',owner:'PM/Team (chưa gán tên)',next_step:'Điền kết quả thật, dẫn chứng và bài học sau project review'
 }));
-for(let i=1;i<=4;i++)add(`contribution-${i}`,'contribution',`Reflection mẫu – thành viên ${i}`,{
+for(let i=1;i<=4;i++)add(`contribution-${i}`,'contribution',`Đóng góp mẫu – thành viên ${i}`,{
  member:`THÀNH VIÊN ${i} (MẪU; chưa nhập tên)`,responsibility:`${marker} Vai trò cần thống nhất trong RACI`,
  work:'CHƯA CÓ DỮ LIỆU ĐÓNG GÓP THẬT',hours:0,reflection:'Cần nêu điều đã học và điều sẽ cải tiến theo trải nghiệm thực tế',reference:'Chưa cung cấp commits, PR hoặc issue'
 });

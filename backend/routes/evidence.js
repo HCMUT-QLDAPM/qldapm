@@ -18,7 +18,7 @@ const decodeName=header=>{
 };
 function fileName(raw){
   const name=decodeName(raw).trim();
-  if(!name||name.length>120||!allowedName.test(name)||name==='.'||name==='..')fail(400,'Invalid filename. Use letters, digits, spaces and ._-()');
+  if(!name||name.length>120||!allowedName.test(name)||name==='.'||name==='..')fail(400,'Tên tệp không hợp lệ. Chỉ dùng chữ cái, chữ số, khoảng trắng và các ký tự ._-()');
   return name;
 }
 async function getCounts(query){
@@ -71,7 +71,7 @@ async function attachZipContent(query,metadata){
   return zipArchive(files);
 }
 function sendZip(res,name,bytes){
-  if(bytes.length>3900000)fail(413,'Export part exceeds the Vercel response limit. Contact project administrator.');
+  if(bytes.length>3900000)fail(413,'Phần xuất vượt quá giới hạn dung lượng phản hồi. Vui lòng liên hệ quản trị viên.');
   res.set('Cache-Control','private, no-store');
   res.set('Content-Disposition',`attachment; filename="${name}"`);
   res.type('application/zip').send(bytes);
@@ -94,9 +94,9 @@ export function registerEvidenceRoutes(app,{query,audit}){
   app.post('/api/evidence/demo-seed',async(req,res)=>{
     const user=requireUser(req,'staff');
     if(process.env.ENABLE_DEMO_EVIDENCE_SEED!=='true'&&process.env.SEED_SAMPLE_EVIDENCE!=='true')
-      fail(403,'Demo seeding is disabled. Set ENABLE_DEMO_EVIDENCE_SEED=true in Vercel and redeploy.');
+      fail(403,'Chức năng tạo dữ liệu mẫu đang tắt. Hãy đặt ENABLE_DEMO_EVIDENCE_SEED=true và khởi động lại.');
     const result=await seedDemoEvidence(query,Number(user.id));
-    if(result.inserted)await audit(user.id,'evidence_demo_seeded','pm_evidence',0,`Created ${result.inserted} illustrative records`);
+    if(result.inserted)await audit(user.id,'evidence_demo_seeded','pm_evidence',0,`Tạo ${result.inserted} bản ghi minh chứng mẫu`);
     jsonNoCache(res).json({...result,demo_only:true,warning:DEMO_NOTICE});
   });
   app.get('/api/evidence/assessment',async(req,res)=>{
@@ -108,9 +108,9 @@ export function registerEvidenceRoutes(app,{query,audit}){
     const item=validateEvidence(req.body);
     if(item.supersedes_id){
       const original=await query('SELECT id,kind,is_demo FROM pm_evidence WHERE id=$1',[item.supersedes_id]);
-      if(original[0]?.is_demo)fail(409,'Demo templates cannot be revised into genuine evidence. Create a new real record.');
-      if(!original.length||original[0].kind!==item.kind)fail(400,'Revision must reference an existing record of the same type.');
-      if(item.kind==='baseline')fail(409,'Baseline records are immutable. Add a NEW version instead (for example V2.0).');
+      if(original[0]?.is_demo)fail(409,'Không thể sửa đổi biểu mẫu demo thành bằng chứng thật. Vui lòng tạo bản ghi thật mới.');
+      if(!original.length||original[0].kind!==item.kind)fail(400,'Bản sửa đổi phải tham chiếu đến một bản ghi gốc cùng danh mục.');
+      if(item.kind==='baseline')fail(409,'Baseline là bản ghi bất biến, không thể sửa đổi trực tiếp. Hãy tạo phiên bản mới (ví dụ V2.0).');
     }
     const created=await query(`INSERT INTO pm_evidence(kind,title,data,created_by,supersedes_id)
       VALUES($1,$2,$3::jsonb,$4,$5) RETURNING id,created_at`,
@@ -123,29 +123,29 @@ export function registerEvidenceRoutes(app,{query,audit}){
   app.post('/api/evidence/:id/file',async(req,res)=>{
     const user=requireUser(req,'staff'),recordId=safeId(req.params.id);
     const mime=(req.get('content-type')||'').split(';')[0].trim().toLowerCase();
-    if(!FILE_TYPES.has(mime))fail(415,'Supported evidence files: PDF, PNG, JPG, TXT, CSV.');
+    if(!FILE_TYPES.has(mime))fail(415,'Định dạng tệp minh chứng được hỗ trợ: PDF, PNG, JPG, TXT, CSV.');
     const chunks=[];let byteCount=0;
     for await (const part of req){
       byteCount+=part.length;
-      if(byteCount>FILE_MAX)fail(413,'Attachment exceeds 850 KB limit.');
+      if(byteCount>FILE_MAX)fail(413,'Tệp đính kèm vượt quá giới hạn 850 KB.');
       chunks.push(part);
     }
     const body=Buffer.concat(chunks);
-    if(!body.length||body.length>FILE_MAX)fail(400,'File is empty or too large (850 KB max).');
+    if(!body.length||body.length>FILE_MAX)fail(400,'Tệp trống hoặc vượt quá giới hạn 850 KB.');
     const originalName=fileName(req.get('x-file-name'));
     const validSignature=(mime==='image/png'&&body.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')))
       ||(mime==='image/jpeg'&&body[0]===0xff&&body[1]===0xd8)
       ||(mime==='application/pdf'&&body.subarray(0,5).toString()==='%PDF-')
       ||(mime==='text/plain'||mime==='text/csv');
-    if(!validSignature)fail(400,'File content does not match its MIME type.');
+    if(!validSignature)fail(400,'Nội dung tệp không khớp với định dạng khai báo.');
     const found=await query('SELECT id,is_demo FROM pm_evidence WHERE id=$1',[recordId]);
-    if(!found.length)fail(404,'Evidence record not found.');
-    if(found[0].is_demo)fail(409,'Demo templates cannot have evidence attachments. Create a real record first.');
+    if(!found.length)fail(404,'Không tìm thấy bản ghi minh chứng.');
+    if(found[0].is_demo)fail(409,'Không thể đính kèm tệp vào biểu mẫu demo. Vui lòng tạo bản ghi thật trước.');
     const sha256=createHash('sha256').update(body).digest('hex');
     const rows=await query(`INSERT INTO pm_evidence_files(evidence_id,uploaded_by,original_name,mime_type,byte_length,sha256,content)
       VALUES($1,$2,$3,$4,$5,$6,decode($7,'base64')) RETURNING id`,
       [recordId,user.id,originalName,mime,body.length,sha256,body.toString('base64')]);
-    await audit(user.id,'evidence_file_uploaded','pm_evidence_files',rows[0].id,`Evidence file #${recordId}`);
+    await audit(user.id,'evidence_file_uploaded','pm_evidence_files',rows[0].id,`Đính kèm tệp cho minh chứng #${recordId}`);
     jsonNoCache(res).status(201).json({id:rows[0].id,sha256,byte_length:body.length});
   });
   app.get('/api/evidence/files/:id',async(req,res)=>{
@@ -153,9 +153,9 @@ export function registerEvidenceRoutes(app,{query,audit}){
     const id=safeId(req.params.id);
     const rows=await query(`SELECT original_name,mime_type,sha256,encode(content,'base64') AS base64
       FROM pm_evidence_files WHERE id=$1`,[id]);
-    if(!rows.length)fail(404,'File not found.');
+    if(!rows.length)fail(404,'Không tìm thấy tệp đính kèm.');
     const data=Buffer.from(rows[0].base64,'base64');
-    if(digest(data)!==rows[0].sha256)fail(500,'Attachment checksum mismatch.');
+    if(digest(data)!==rows[0].sha256)fail(500,'Mã kiểm tra toàn vẹn (checksum) của tệp không khớp.');
     res.set('Cache-Control','private, no-store');
     res.set('Content-Disposition',`attachment; filename="${safeFilename(rows[0].original_name)}"`);
     res.type('application/octet-stream').send(data);
@@ -181,7 +181,7 @@ export function registerEvidenceRoutes(app,{query,audit}){
     const part=Number(req.params.part);
     const total=await recordCount(query,isDemo);
     const totalParts=isDemo?Math.ceil(total/PAGE_SIZE):Math.max(1,Math.ceil(total/PAGE_SIZE));
-    if(!Number.isSafeInteger(part)||part<0||part>=totalParts)fail(404,'Unknown export part.');
+    if(!Number.isSafeInteger(part)||part<0||part>=totalParts)fail(404,'Không tìm thấy phần xuất này.');
     const [records,{counts,demoCounts},operations,assessment]=await Promise.all([
       getAllRecords(query,part*PAGE_SIZE,PAGE_SIZE,isDemo),getCounts(query),getOperations(query),getAssessment(query)]);
     const zip=recordsZip({records,counts,demoCounts,operations,assessment,part,totalParts,
@@ -194,7 +194,7 @@ export function registerEvidenceRoutes(app,{query,audit}){
     requireUser(req,'staff');
     const part=Number(req.params.part);
     const groups=groupAttachmentParts(await getFileMetadata(query));
-    if(!Number.isSafeInteger(part)||part<0||part>=groups.length)fail(404,'Unknown file archive part.');
+    if(!Number.isSafeInteger(part)||part<0||part>=groups.length)fail(404,'Không tìm thấy phần tệp đính kèm này.');
     const zip=await attachZipContent(query,groups[part]);
     sendZip(res,`co3011-evidence-files-${part+1}.zip`,zip);
   });
@@ -203,7 +203,7 @@ export function registerEvidenceRoutes(app,{query,audit}){
     const total=await recordCount(query,false);
     const page=Number(req.query.page||0);
     const totalParts=Math.max(1,Math.ceil(total/PAGE_SIZE));
-    if(!Number.isSafeInteger(page)||page<0||page>=totalParts)fail(404,'Invalid report page.');
+    if(!Number.isSafeInteger(page)||page<0||page>=totalParts)fail(404,'Trang báo cáo không hợp lệ.');
     const records=await getAllRecords(query,page*PAGE_SIZE,PAGE_SIZE);
     const [{counts},operations]=await Promise.all([getCounts(query),getOperations(query)]);
     res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");

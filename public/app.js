@@ -24,6 +24,19 @@ const LABELS = {
  semester_payment:'Đóng phí theo học kỳ',equipment_move:'Mang thiết bị ra/vào',security:'An ninh',
  available:'Còn chỗ',full:'Hết chỗ',ok:'Hoạt động tốt',issue:'Cần xử lý',unchecked:'Chưa kiểm tra'
 };
+const ACTION_LABELS = {
+  password_changed:'Đổi mật khẩu', room_created:'Thêm phòng', room_updated:'Cập nhật phòng',
+  application_submitted:'Gửi hồ sơ nội trú', application_withdrawn:'Rút hồ sơ nội trú',
+  application_approved:'Duyệt hồ sơ & xếp phòng', application_rejected:'Từ chối hồ sơ nội trú',
+  student_checked_out:'Xác nhận trả phòng', housing_change_requested:'Yêu cầu chuyển/trả phòng',
+  housing_change_cancelled:'Hủy yêu cầu chuyển/trả phòng', housing_change_approved:'Duyệt chuyển/trả phòng',
+  housing_change_rejected:'Từ chối chuyển/trả phòng', request_submitted:'Gửi yêu cầu Một cửa',
+  service_rated:'Đánh giá dịch vụ', request_updated:'Cập nhật yêu cầu Một cửa',
+  announcement_published:'Đăng thông báo', announcement_updated:'Cập nhật thông báo',
+  announcement_status_changed:'Đổi trạng thái thông báo', room_inspection_recorded:'Ghi phiếu kiểm tra phòng',
+  evidence_demo_seeded:'Nạp dữ liệu mẫu CO3011', evidence_created:'Tạo bản ghi minh chứng',
+  evidence_file_uploaded:'Tải tệp minh chứng'
+};
 const label = name => LABELS[name] || String(name).replaceAll('_',' ');
 const badge = (key, shown=key) => `<span class="pill ${esc(key)}">${esc(label(shown))}</span>`;
 const icons = {
@@ -83,7 +96,7 @@ async function api(url,method='GET',body) {
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
     if(response.status===401 && state.user){state.user=null;renderAuth();}
-    throw Error(data.error||`Request failed (${response.status})`);
+    throw Error(data.error||`Yêu cầu thất bại (${response.status})`);
   }
   return data;
 }
@@ -105,7 +118,7 @@ function renderAuth(){
     </section>
     <main class="auth-main"><div class="auth-box"><div class="eyebrow">CHÀO MỪNG ĐẾN KTX KHU A</div>
       <h2>${register?'Tạo tài khoản sinh viên':'Đăng nhập'}</h2><p class="muted">${register?'Đăng ký để theo dõi hồ sơ và dịch vụ nội trú.':'Truy cập thông tin phòng ở và các dịch vụ dành cho sinh viên.'}</p>
-      <div class="tab-switch" role="group" aria-label="Account access"><button type="button" class="${register?'':'active'}" data-action="show-login">Đăng nhập</button><button type="button" class="${register?'active':''}" data-action="show-register">Đăng ký</button></div>
+      <div class="tab-switch" role="group" aria-label="Truy cập tài khoản"><button type="button" class="${register?'':'active'}" data-action="show-login">Đăng nhập</button><button type="button" class="${register?'active':''}" data-action="show-register">Đăng ký</button></div>
       <form class="form" id="auth-form">
         ${register?field('name','Họ và tên','text','','required minlength="2" maxlength="80" autocomplete="name"'):''}
         ${field('email','Địa chỉ email','email','','required autocomplete="username" maxlength="160"')}
@@ -150,11 +163,11 @@ function panel(title,content,controls='',sub=''){
 function table(headers,rows,id='data-table'){
   if(!rows.length)return empty('Chưa có dữ liệu','Các bản ghi sẽ xuất hiện tại đây.');
   return `<div class="table-wrap"><table class="table" id="${esc(id)}"><thead><tr>${headers.map((h,i)=>
-    `<th>${/^(Action|Manage)$/i.test(h)?esc(h):`<button type="button" class="sort-button" data-action="sort-table" data-id="${esc(id)}" data-index="${i}">${esc(h)}<span class="sort-indicator" aria-hidden="true">↕</span></button>`}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+    `<th>${/^(Action|Manage|Thao tác|Quản lý|Chi tiết)$/i.test(h)?esc(h):`<button type="button" class="sort-button" data-action="sort-table" data-id="${esc(id)}" data-index="${i}">${esc(h)}<span class="sort-indicator" aria-hidden="true">↕</span></button>`}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 function filters(placeholder, items=[], exportName=''){
-  return `<div class="filter-bar"><label class="search-label"><span class="sr-only">Search records</span><input class="table-search" type="search" placeholder="${esc(placeholder)}" autocomplete="off"></label>
-    ${items.length?`<label><span class="sr-only">Filter records</span><select class="table-filter"><option value="">Tất cả trạng thái</option>${items.map(([value,title])=>`<option value="${esc(value)}">${esc(title)}</option>`).join('')}</select></label>`:''}
+  return `<div class="filter-bar"><label class="search-label"><span class="sr-only">Tìm kiếm bản ghi</span><input class="table-search" type="search" placeholder="${esc(placeholder)}" autocomplete="off"></label>
+    ${items.length?`<label><span class="sr-only">Lọc bản ghi</span><select class="table-filter"><option value="">Tất cả trạng thái</option>${items.map(([value,title])=>`<option value="${esc(value)}">${esc(title)}</option>`).join('')}</select></label>`:''}
     ${exportName?`<button type="button" class="btn subtle" data-action="export-csv" data-id="${esc(exportName)}">${icon('download')}Xuất CSV</button>`:''}
   </div>`;
 }
@@ -163,11 +176,11 @@ function row(inner,search,filter=''){
 }
 function progress(used,capacity){
   const value=percent(used,capacity);
-  return `<progress class="meter" value="${used}" max="${capacity||1}" aria-label="Occupancy ${value} percent">${value}%</progress>`;
+  return `<progress class="meter" value="${used}" max="${capacity||1}" aria-label="Mức sử dụng ${value}%">${value}%</progress>`;
 }
 function roomTable(staff){
   return table(['Phòng','Vị trí','Đã sử dụng','Giường trống','Tình trạng',...(staff?['Quản lý']:[])],state.rooms.map(r=>
-    row(`<td><strong>${esc(r.code)}</strong></td><td>${esc(r.building)} · Floor ${r.floor}</td>
+    row(`<td><strong>${esc(r.code)}</strong></td><td>Tòa ${esc(r.building)} · Tầng ${r.floor}</td>
       <td><div class="occupancy-cell"><span>${r.occupied} / ${r.capacity}</span>${progress(r.occupied,r.capacity)}</div></td>
       <td>${r.active?r.available:'—'}</td><td>${!r.active?badge('inactive'):r.available>0?badge('active','Còn chỗ'):badge('pending','Hết chỗ')}</td>
       ${staff?`<td>${action('room-roster','Sinh viên nội trú','subtle sm',r.id)} ${action('edit-room','Chỉnh sửa','subtle sm',r.id)}</td>`:''}`,
@@ -268,22 +281,22 @@ function changeTable(staff) {
        <td>${esc(c.target_room_code||'—')}</td><td>${date(c.created_at)}</td><td>${badge(c.status)}</td>
        <td>${action('change-details',c.status==='pending'?'Xét duyệt':'Chi tiết','subtle sm',c.id)}</td>`:
       `<td><strong>${esc(label(c.kind))}</strong></td><td>${esc(c.target_room_code||'—')}</td><td>${date(c.created_at)}</td><td>${badge(c.status)}</td>
-       <td class="wrap">${esc(c.review_note||'—')}</td><td>${c.status==='pending'?action('cancel-change','Cancel','subtle danger sm',c.id):action('change-details','Chi tiết','subtle sm',c.id)}</td>`,
+       <td class="wrap">${esc(c.review_note||'—')}</td><td>${c.status==='pending'?action('cancel-change','Hủy','subtle danger sm',c.id):action('change-details','Chi tiết','subtle sm',c.id)}</td>`,
       `${c.student_name} ${c.kind} ${c.reason} ${c.target_room_code||''}`,c.status)));
 }
 function housingChangeForm() {
   const assigned=state.allocations[0];
-  if(!assigned) return `<div class="context-empty">${icon('rooms')}<strong>Room assignment required</strong><p>You can request a transfer or move-out after your accommodation has been approved.</p>${action('nav','View accommodation','secondary','applications')}</div>`;
+  if(!assigned) return `<div class="context-empty">${icon('rooms')}<strong>Cần được xếp phòng trước</strong><p>Bạn có thể gửi yêu cầu chuyển hoặc trả phòng sau khi hồ sơ đăng ký nội trú được duyệt.</p>${action('nav','Xem đăng ký nội trú','secondary','applications')}</div>`;
   const pending=state.changes.find(c=>c.status==='pending');
-  if(pending)return `<div class="context-empty">${icon('clock')}<strong>Request under review</strong><p>Your ${label(pending.kind).toLowerCase()} request is pending. Only one housing change can be active at a time.</p>${action('change-details','View your request','secondary',pending.id)}</div>`;
-  const options=state.rooms.filter(r=>r.active&&r.available>0&&r.id!==assigned.room_id).map(r=>[r.id,`${r.code} · Building ${r.building} (${r.available} free)`]);
+  if(pending)return `<div class="context-empty">${icon('clock')}<strong>Đang có yêu cầu chờ duyệt</strong><p>Yêu cầu ${label(pending.kind).toLowerCase()} của bạn đang được xem xét. Mỗi thời điểm chỉ gửi được một yêu cầu chuyển/trả phòng.</p>${action('change-details','Xem yêu cầu của bạn','secondary',pending.id)}</div>`;
+  const options=state.rooms.filter(r=>r.active&&r.available>0&&r.id!==assigned.room_id).map(r=>[r.id,`${r.code} · Tòa ${r.building} (còn ${r.available} giường)`]);
   return `<form class="form" id="housing-change-form">
-    <div class="readonly-line"><span>Current room</span><strong>${esc(assigned.room_code)} · Building ${esc(assigned.building)}</strong></div>
-    ${select('change_kind','Request type',options.length?[['transfer','Transfer to another room'],['checkout','Request move-out']]:[['checkout','Request move-out']],options.length?'transfer':'checkout')}
-    ${options.length?select('target_room_id','Preferred destination',options,'','required'): '<div class="notice" id="no-destination">No alternative rooms have available beds right now.</div>'}
-    ${textarea('reason','Reason','required minlength="8" maxlength="1000" rows="4" placeholder="Explain your request so the residence office can review it"')}
-    <p class="field-help">Transfers depend on room availability and staff approval. Move-out approval releases your bed.</p>
-    <button type="submit" class="btn primary">Submit request ${icon('arrow')}</button>
+    <div class="readonly-line"><span>Phòng hiện tại</span><strong>${esc(assigned.room_code)} · Tòa ${esc(assigned.building)}</strong></div>
+    ${select('change_kind','Loại yêu cầu',options.length?[['transfer','Chuyển sang phòng khác'],['checkout','Đăng ký trả phòng']]:[['checkout','Đăng ký trả phòng']],options.length?'transfer':'checkout')}
+    ${options.length?select('target_room_id','Phòng muốn chuyển đến',options,'','required'): '<div class="notice" id="no-destination">Hiện chưa có phòng khác còn giường trống.</div>'}
+    ${textarea('reason','Lý do','required minlength="8" maxlength="1000" rows="4" placeholder="Nêu rõ lý do chuyển hoặc trả phòng để ban quản lý xem xét"')}
+    <p class="field-help">Việc chuyển phòng phụ thuộc vào số giường trống và phê duyệt của ban quản lý. Khi trả phòng được duyệt, giường hiện tại sẽ được giải phóng.</p>
+    <button type="submit" class="btn primary">Gửi yêu cầu ${icon('arrow')}</button>
   </form>`;
 }
 function syncChangeType() {
@@ -296,37 +309,37 @@ function syncChangeType() {
 function changePage() {
   const staff=state.user.role==='staff';
   const pending=state.changes.filter(c=>c.status==='pending');
-  if(staff)return `${section('Chuyển / trả phòng','Review transfer and move-out requests from current residents.')}
-    <div class="summary-strip"><span class="strip-dot"></span><strong>${pending.length} awaiting review</strong><span>Transfers reserve the new bed and release the previous bed together.</span></div>
-    ${panel('Danh sách yêu cầu',`${filters('Search students or request notes',[['pending','Chờ duyệt'],['approved','Đã duyệt'],['rejected','Từ chối'],['cancelled','Đã hủy']],'housing-changes')}${changeTable(true)}`,'',`${state.changes.length} recorded requests`)}`;
-  return `${section('Chuyển / trả phòng','Request a different room or arrange a move-out.')}
-    <div class="grid-narrow">${panel('Gửi yêu cầu chuyển / trả phòng',housingChangeForm(),'','Requests must be reviewed by residence staff')}
+  if(staff)return `${section('Chuyển / trả phòng','Xét duyệt yêu cầu chuyển phòng và trả phòng của sinh viên đang nội trú.')}
+    <div class="summary-strip"><span class="strip-dot"></span><strong>${pending.length} yêu cầu chờ duyệt</strong><span>Khi duyệt chuyển phòng, hệ thống giữ giường mới và trả lại giường cũ trong cùng một giao dịch.</span></div>
+    ${panel('Danh sách yêu cầu',`${filters('Tìm sinh viên hoặc nội dung lý do',[['pending','Chờ duyệt'],['approved','Đã duyệt'],['rejected','Từ chối'],['cancelled','Đã hủy']],'housing-changes')}${changeTable(true)}`,'',`${state.changes.length} yêu cầu đã ghi nhận`)}`;
+  return `${section('Chuyển / trả phòng','Đăng ký chuyển sang phòng khác hoặc làm thủ tục trả phòng.')}
+    <div class="grid-narrow">${panel('Gửi yêu cầu chuyển / trả phòng',housingChangeForm(),'','Yêu cầu sẽ do ban quản lý xét duyệt')}
     ${panel('Lịch sử yêu cầu',`${filters('Tìm yêu cầu',[['pending','Chờ duyệt'],['approved','Đã duyệt'],['rejected','Từ chối'],['cancelled','Đã hủy']])}${changeTable(false)}`)}</div>`;
 }
 function changeDialog(id) {
   const c=state.changes.find(x=>x.id===Number(id));if(!c)return;
   const staff=state.user.role==='staff';
-  openModal(`<h2>${esc(label(c.kind))} · #${c.id}</h2><p class="modal-sub">Submitted ${date(c.created_at)} · ${esc(c.student_name)}</p>
-    <div class="detail-grid"><div><span>Status</span>${badge(c.status)}</div><div><span>Destination</span><strong>${esc(c.target_room_code||'Move-out / bed release')}</strong></div>
-    <div><span>Current assignment</span><strong>${esc(c.current_room_code||'No active assignment')}</strong></div><div><span>Reviewed by</span><strong>${esc(c.reviewer_name||'—')}</strong></div></div>
-    <div class="detail-section"><h3>Student reason</h3><p>${esc(c.reason)}</p></div>
-    ${c.review_note?`<div class="detail-section"><h3>Review note</h3><p>${esc(c.review_note)}</p></div>`:''}
+  openModal(`<h2>${esc(label(c.kind))} · #${c.id}</h2><p class="modal-sub">Gửi lúc ${date(c.created_at)} · ${esc(c.student_name)}</p>
+    <div class="detail-grid"><div><span>Trạng thái</span>${badge(c.status)}</div><div><span>Phòng chuyển đến</span><strong>${esc(c.target_room_code||'Trả phòng / trả giường')}</strong></div>
+    <div><span>Phòng hiện tại</span><strong>${esc(c.current_room_code||'Chưa có phân phòng')}</strong></div><div><span>Người xét duyệt</span><strong>${esc(c.reviewer_name||'—')}</strong></div></div>
+    <div class="detail-section"><h3>Lý do của sinh viên</h3><p>${esc(c.reason)}</p></div>
+    ${c.review_note?`<div class="detail-section"><h3>Ghi chú xét duyệt</h3><p>${esc(c.review_note)}</p></div>`:''}
     ${staff&&c.status==='pending'?`<form class="form decision-form" id="change-decision-form" data-id="${c.id}">
-       ${select('change_decision','Kết quả duyệt',[['approve','Approve request'],['reject','Decline request']],'approve')}
-       ${textarea('change_review_note','Decision note','maxlength="1000" rows="3" placeholder="Add a reason or instructions for the resident"')}
-       <div class="notice" id="change-warning">${c.kind==='transfer'?'Approval will transfer the student and update occupancy in both rooms.':'Approval will end the current allocation and release the bed.'}</div>
-       <div class="dialog-actions">${action('close-modal','Hủy','secondary')}<button class="btn primary" type="submit">Confirm decision</button></div>
-     </form>`:`<div class="dialog-actions">${action('close-modal','Close','secondary')}</div>`}`,'Housing change details');
+       ${select('change_decision','Kết quả duyệt',[['approve','Chấp thuận yêu cầu'],['reject','Từ chối yêu cầu']],'approve')}
+       ${textarea('change_review_note','Ghi chú quyết định','maxlength="1000" rows="3" placeholder="Nhập lý do hoặc hướng dẫn nhận/trả phòng cho sinh viên"')}
+       <div class="notice" id="change-warning">${c.kind==='transfer'?'Khi chấp thuận, hệ thống sẽ chuyển sinh viên sang phòng mới và cập nhật số giường ở cả hai phòng.':'Khi chấp thuận, hệ thống sẽ kết thúc phân phòng hiện tại và giải phóng giường.'}</div>
+       <div class="dialog-actions">${action('close-modal','Hủy','secondary')}<button class="btn primary" type="submit">Xác nhận quyết định</button></div>
+     </form>`:`<div class="dialog-actions">${action('close-modal','Đóng','secondary')}</div>`}`,'Chi tiết chuyển / trả phòng');
 }
 async function roomRoster(id) {
   const {room,residents}=await api(`/api/rooms/${id}/residents`);
-  openModal(`<h2>Room ${esc(room.code)}</h2><p class="modal-sub">Building ${esc(room.building)} · Floor ${room.floor}</p>
-    <div class="detail-grid"><div><span>Capacity</span><strong>${room.capacity} beds</strong></div><div><span>Occupancy</span><strong>${room.occupied} residents</strong></div>
-      <div><span>Free beds</span><strong>${room.capacity-room.occupied}</strong></div><div><span>Room state</span>${badge(room.active?'active':'inactive')}</div></div>
-    <div class="detail-section"><h3>Current residents</h3>${residents.length?`<div class="resident-list">${residents.map(r=>`<div>
-      <span class="list-avatar">${esc(r.name[0]?.toUpperCase()||'?')}</span><span><strong>${esc(r.name)}</strong><small>${esc(r.email)} · Since ${date(r.assigned_at)}</small></span>
-      ${action('student-details','Hồ sơ','subtle sm',r.student_id)}</div>`).join('')}</div>`:empty('No residents assigned','This room has no current occupants.')}</div>
-    <div class="dialog-actions">${action('close-modal','Close','secondary')}</div>`,'Sinh viên trong phòng');
+  openModal(`<h2>Phòng ${esc(room.code)}</h2><p class="modal-sub">Tòa ${esc(room.building)} · Tầng ${room.floor}</p>
+    <div class="detail-grid"><div><span>Sức chứa</span><strong>${room.capacity} giường</strong></div><div><span>Đang ở</span><strong>${room.occupied} sinh viên</strong></div>
+      <div><span>Giường trống</span><strong>${room.capacity-room.occupied}</strong></div><div><span>Trạng thái phòng</span>${badge(room.active?'active':'inactive')}</div></div>
+    <div class="detail-section"><h3>Sinh viên đang nội trú</h3>${residents.length?`<div class="resident-list">${residents.map(r=>`<div>
+      <span class="list-avatar">${esc(r.name[0]?.toUpperCase()||'?')}</span><span><strong>${esc(r.name)}</strong><small>${esc(r.email)} · Từ ${date(r.assigned_at)}</small></span>
+      ${action('student-details','Hồ sơ','subtle sm',r.student_id)}</div>`).join('')}</div>`:empty('Chưa có sinh viên nội trú','Phòng này hiện chưa có sinh viên nào đang ở.')}</div>
+    <div class="dialog-actions">${action('close-modal','Đóng','secondary')}</div>`,'Sinh viên trong phòng');
 }
 function studentDetails(id) {
   const s=state.students.find(x=>x.id===Number(id));if(!s)return;
@@ -334,15 +347,15 @@ function studentDetails(id) {
   const tickets=state.requests.filter(r=>r.student_id===s.id);
   const changes=state.changes.filter(c=>c.student_id===s.id);
   openModal(`<div class="profile-detail"><span class="profile-avatar">${esc(s.name.split(' ').map(x=>x[0]).slice(-2).join('').toUpperCase())}</span>
-    <div><h2>${esc(s.name)}</h2><p>${esc(s.email)}</p><small>Registered ${date(s.created_at)}</small></div></div>
-    <div class="detail-grid"><div><span>Current room</span><strong>${esc(s.room_code||'Chưa xếp phòng')}</strong></div><div><span>Applications</span><strong>${apps.length}</strong></div>
-    <div><span>Service requests</span><strong>${tickets.length}</strong></div><div><span>Housing changes</span><strong>${changes.length}</strong></div></div>
-    <div class="detail-section"><h3>Recent activity</h3><div class="timeline-list">${[
-      ...apps.map(a=>({when:a.created_at,text:`Housing application · ${label(a.status)}`})),
+    <div><h2>${esc(s.name)}</h2><p>${esc(s.email)}</p><small>Đăng ký tài khoản: ${date(s.created_at)}</small></div></div>
+    <div class="detail-grid"><div><span>Phòng hiện tại</span><strong>${esc(s.room_code||'Chưa xếp phòng')}</strong></div><div><span>Hồ sơ nội trú</span><strong>${apps.length}</strong></div>
+    <div><span>Yêu cầu Một cửa</span><strong>${tickets.length}</strong></div><div><span>Chuyển / trả phòng</span><strong>${changes.length}</strong></div></div>
+    <div class="detail-section"><h3>Hoạt động gần đây</h3><div class="timeline-list">${[
+      ...apps.map(a=>({when:a.created_at,text:`Hồ sơ nội trú · ${label(a.status)}`})),
       ...tickets.map(r=>({when:r.created_at,text:`${r.title} · ${label(r.status)}`})),
       ...changes.map(c=>({when:c.created_at,text:`${label(c.kind)} · ${label(c.status)}`}))
-    ].sort((a,b)=>new Date(b.when)-new Date(a.when)).slice(0,6).map(a=>`<div><i></i><span>${esc(a.text)}<small>${date(a.when)}</small></span></div>`).join('')||'<p class="muted">No recent records.</p>'}</div></div>
-    <div class="dialog-actions">${action('close-modal','Close','secondary')}</div>`,'Student details');
+    ].sort((a,b)=>new Date(b.when)-new Date(a.when)).slice(0,6).map(a=>`<div><i></i><span>${esc(a.text)}<small>${date(a.when)}</small></span></div>`).join('')||'<p class="muted">Chưa có bản ghi hoạt động gần đây.</p>'}</div></div>
+    <div class="dialog-actions">${action('close-modal','Đóng','secondary')}</div>`,'Hồ sơ sinh viên');
 }
 // Accessible, dependency-free charts. All figures use current API records only.
 const asCount = value => Math.max(0, Number(value) || 0);
@@ -450,18 +463,18 @@ function reportsPage() {
 }
 function commandItems(query='') {
   const q=query.trim().toLowerCase();
-  const nav=navItems().map(([id,title])=>({id,title,kind:'navigation',subtitle:'Go to workspace'}));
-  const rooms=state.rooms.slice(0,50).map(r=>({id:r.id,title:`Room ${r.code}`,kind:'room',subtitle:`Building ${r.building} · ${r.available} beds free`}));
-  const reqs=state.requests.slice(0,50).map(r=>({id:r.id,title:r.title,kind:'request',subtitle:`Request #${r.id} · ${r.student_name}`}));
+  const nav=navItems().map(([id,title])=>({id,title,kind:'navigation',subtitle:'Đi tới trang chức năng'}));
+  const rooms=state.rooms.slice(0,50).map(r=>({id:r.id,title:`Phòng ${r.code}`,kind:'room',subtitle:`Tòa ${r.building} · còn ${r.available} giường trống`}));
+  const reqs=state.requests.slice(0,50).map(r=>({id:r.id,title:r.title,kind:'request',subtitle:`Yêu cầu #${r.id} · ${r.student_name}`}));
   const items=[...nav,...rooms,...reqs].filter(item=>!q||`${item.title} ${item.subtitle} ${item.id}`.toLowerCase().includes(q)).slice(0,12);
   return items.length?items.map(item=>`<button type="button" class="command-item" data-action="command-select" data-kind="${item.kind}" data-id="${esc(item.id)}">
       <span>${icon(item.kind==='room'?'rooms':item.kind==='request'?'requests':'arrow')}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.subtitle)}</small></span>${icon('chevron')}</button>`).join(''):
-      `<div class="command-empty">No matching pages or records.</div>`;
+      `<div class="command-empty">Không tìm thấy trang hoặc bản ghi phù hợp.</div>`;
 }
 function commandDialog() {
-  openModal(`<h2 class="sr-only">Search the workspace</h2><div class="command-search">${icon('search')}<input id="command-input" type="search" aria-label="Search pages and records" placeholder="Search pages, rooms, requests…" autocomplete="off"><kbd>ESC</kbd></div>
-    <p class="command-caption">QUICK ACCESS</p><div id="command-results" class="command-list">${commandItems()}</div>
-    <div class="command-footer"><span>Use search to navigate to an item</span><span><kbd>Ctrl</kbd> + <kbd>K</kbd> to open</span></div>`,'Search');
+  openModal(`<h2 class="sr-only">Tìm kiếm nhanh trong hệ thống</h2><div class="command-search">${icon('search')}<input id="command-input" type="search" aria-label="Tìm trang và bản ghi" placeholder="Tìm trang, mã phòng, yêu cầu…" autocomplete="off"><kbd>ESC</kbd></div>
+    <p class="command-caption">TRUY CẬP NHANH</p><div id="command-results" class="command-list">${commandItems()}</div>
+    <div class="command-footer"><span>Nhập từ khóa để chuyển nhanh tới mục cần tìm</span><span><kbd>Ctrl</kbd> + <kbd>K</kbd> để mở</span></div>`,'Tìm kiếm nhanh');
   modal.querySelector('.dialog')?.classList.add('command-dialog');
   document.getElementById('command-input')?.focus();
 }
@@ -662,12 +675,12 @@ function staffPage(){
         ${panel('Cần xử lý',attention.length?`<div class="attention-list">${attention.map(x=>`<div class="attention-item">
           <span class="attention-symbol">${icon(x.act==='approve'?'applications':x.act==='open-ticket'?'requests':'changes')}</span>
           <div><span class="task-kind">${esc(x.type)}</span><strong>${esc(x.name)}</strong><p>${esc(x.detail)}</p></div>
-          <button type="button" class="icon-action" data-action="${x.act}" data-id="${x.id}" aria-label="Review ${esc(x.type)}">${icon('chevron')}</button></div>`).join('')}</div>`:
+          <button type="button" class="icon-action" data-action="${x.act}" data-id="${x.id}" aria-label="Xử lý ${esc(x.type)}">${icon('chevron')}</button></div>`).join('')}</div>`:
           empty('Không có việc tồn đọng','Chưa có hồ sơ và yêu cầu khẩn đang chờ.'),action('nav','Xem hồ sơ','subtle sm','applications'),'Danh sách cần cán bộ duyệt')}
         ${panel('Công suất phòng ở',capacityAnalytics(state.rooms),action('nav','Xem danh sách phòng','subtle sm','rooms'),'Tình hình sử dụng giường theo từng tòa')}</div>
       <div class="grid-two mt-panel">${panel('Yêu cầu sinh viên',queue.length?`<div class="attention-list service-list">${queue.slice(0,5).map(r=>`<div class="attention-item">
           <span class="attention-symbol">${icon('requests')}</span><div><span class="task-kind">${esc(label(r.category))} · ${esc(r.student_name)}</span>
-          <strong>${esc(r.title)}</strong><p>${esc(label(r.status))} · ${esc(label(r.priority))} priority</p></div>
+          <strong>${esc(r.title)}</strong><p>${esc(label(r.status))} · Mức ưu tiên: ${esc(label(r.priority).toLowerCase())}</p></div>
           ${action('open-ticket','Xem yêu cầu','subtle sm',r.id)}</div>`).join('')}</div>`:empty('Không có yêu cầu đang xử lý','Yêu cầu mới của sinh viên sẽ hiển thị tại đây.'),action('nav','Xem yêu cầu','subtle sm','requests'))}
         ${panel('Bảng tin nội trú',state.announcements.filter(a=>a.status==='published').slice(0,2).map(a=>announcementCard(a,true)).join('')||empty('Chưa có bảng tin','Thông báo mới sẽ xuất hiện tại đây.'),action('nav','Quản lý bảng tin','subtle sm','announcements'))}</div>
       <div class="viz-panels mt-panel">${panel('Hoạt động 7 ngày',workloadChart(state.applications,state.requests),action('nav','Phân tích thêm','subtle sm','reports'))}
@@ -690,9 +703,9 @@ function staffPage(){
   if(state.view==='evidence')return evidencePage();
   if(state.view==='activity')return `${section('Nhật ký vận hành','Theo dõi thay đổi hệ thống và lịch sử trả phòng.')}
     <div class="stack-panels">${panel('Hoạt động hệ thống',table(['Thời gian','Người thao tác','Thao tác','Chi tiết'],state.events.map(e=>
-      row(`<td>${date(e.created_at)}</td><td>${esc(e.actor_name)}</td><td>${esc(e.action.replaceAll('_',' '))}</td><td class="wrap">${esc(e.summary)}</td>`,
-      `${e.actor_name} ${e.action} ${e.summary}`)),'activity-table'),action('export-activity','Xuất CSV','subtle sm'))}
-      ${panel('Lịch sử trả phòng',table(['Sinh viên','Phòng','Đã xếp phòng','Checked out','Processed by'],state.history.map(h=>
+      row(`<td>${date(e.created_at)}</td><td>${esc(e.actor_name)}</td><td>${esc(ACTION_LABELS[e.action]||e.action.replaceAll('_',' '))}</td><td class="wrap">${esc(e.summary)}</td>`,
+      `${e.actor_name} ${e.action} ${ACTION_LABELS[e.action]||''} ${e.summary}`)),'activity-table'),action('export-activity','Xuất CSV','subtle sm'))}
+      ${panel('Lịch sử trả phòng',table(['Sinh viên','Phòng','Ngày nhận phòng','Ngày trả phòng','Người xử lý'],state.history.map(h=>
       row(`<td>${esc(h.student_name)}</td><td>${esc(h.room_code)}</td><td>${date(h.assigned_at)}</td><td>${date(h.checked_out_at)}</td><td>${esc(h.checked_out_by)}</td>`,
       `${h.student_name} ${h.room_code}`)),'history-table'))}</div>`;
   if(state.view==='changes')return changePage();
@@ -739,22 +752,22 @@ function renderApp(){
   root.innerHTML=`<a class="skip-link" href="#main-content">Bỏ qua điều hướng</a><div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-top"><div class="brand"><span class="brand-mark"><span class="brand-squares"><i></i><i></i><i></i><i></i></span></span><span class="brand-copy">KTX Khu A<small>CỔNG NỘI TRÚ · MÔ PHỎNG</small></span></div>
-        <button type="button" class="sidebar-close" data-action="toggle-sidebar" aria-label="Close navigation">${icon('close')}</button></div>
-      <div class="workspace-picker"><span class="workspace-badge">${staff?'RO':'ST'}</span><span><strong>${staff?'Ban quản lý Khu A':'Sinh viên Khu A'}</strong><small>${staff?'Không gian quản trị':'Không gian nội trú'}</small></span>${icon('chevron')}</div>
+        <button type="button" class="sidebar-close" data-action="toggle-sidebar" aria-label="Đóng menu điều hướng">${icon('close')}</button></div>
+      <div class="workspace-picker"><span class="workspace-badge">${staff?'BQL':'SV'}</span><span><strong>${staff?'Ban quản lý Khu A':'Sinh viên Khu A'}</strong><small>${staff?'Không gian quản trị':'Không gian nội trú'}</small></span>${icon('chevron')}</div>
       <div class="sidebar-nav">${sidebarGroup(primary,staff?'VẬN HÀNH':'NỘI TRÚ CỦA TÔI')}
         ${sidebarGroup(secondary,staff?'DỊCH VỤ':'DỊCH VỤ SINH VIÊN')}
         ${sidebarGroup(tertiary,'TÀI KHOẢN & THÔNG TIN')}</div>
       <div class="sidebar-bottom"><div class="account-chip"><span class="avatar">${esc(initials)}</span>
         <span><strong>${esc(state.user.name)}</strong><small>${staff?'Nhân viên quản lý':'Tài khoản sinh viên'}</small></span></div>
         <button type="button" class="logout-link" data-action="logout">${icon('logout')}<span>Đăng xuất</span></button></div>
-    </aside><button class="sidebar-scrim" type="button" data-action="toggle-sidebar" aria-label="Close navigation"></button>
+    </aside><button class="sidebar-scrim" type="button" data-action="toggle-sidebar" aria-label="Đóng menu điều hướng"></button>
     <div class="main"><header class="topbar"><div class="topbar-left">
-      <button type="button" class="top-icon mobile-menu" data-action="toggle-sidebar" aria-label="Open navigation">${icon('menu')}</button>
+      <button type="button" class="top-icon mobile-menu" data-action="toggle-sidebar" aria-label="Mở menu điều hướng">${icon('menu')}</button>
       <div class="breadcrumb"><span>${staff?'Ban quản lý':'Cổng sinh viên'}</span>${icon('chevron')}<strong>${esc(current)}</strong></div></div>
       <div class="top-actions"><span class="sync-indicator" title="Lần tải dữ liệu gần nhất">${icon('check')} <span>${state.syncedAt?`Cập nhật ${state.syncedAt.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`:'Chưa đồng bộ'}</span></span><button type="button" class="global-search" data-action="command">${icon('search')}<span>Tìm nhanh</span><kbd>Ctrl K</kbd></button>
-      <a class="official-top-link" href="https://ktxhcm.edu.vn/" target="_blank" rel="noopener noreferrer" title="Website KTX chính thức">KTX chính thức ↗</a><span class="topbar-divider"></span><button type="button" class="top-icon" data-action="refresh" aria-label="Refresh data" title="Refresh data">${icon('refresh')}</button>
-      <button type="button" class="top-icon alert-icon" data-action="nav" data-id="inbox" aria-label="Notifications${count?`, ${count} unread`:''}" title="Notifications">${icon('inbox')}${count?`<span class="dot"></span>`:''}</button>
-      <button type="button" class="top-account" data-action="nav" data-id="settings" title="Account settings">${esc(initials)}</button></div></header>
+      <a class="official-top-link" href="https://ktxhcm.edu.vn/" target="_blank" rel="noopener noreferrer" title="Website KTX chính thức">KTX chính thức ↗</a><span class="topbar-divider"></span><button type="button" class="top-icon" data-action="refresh" aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu">${icon('refresh')}</button>
+      <button type="button" class="top-icon alert-icon" data-action="nav" data-id="inbox" aria-label="Thông báo${count?`, ${count} chưa đọc`:''}" title="Thông báo">${icon('inbox')}${count?`<span class="dot"></span>`:''}</button>
+      <button type="button" class="top-account" data-action="nav" data-id="settings" title="Cài đặt tài khoản">${esc(initials)}</button></div></header>
       <main id="main-content" class="content">${content}</main><footer class="main-footer"><span>KTX Khu A · Ứng dụng mô phỏng CO3011</span><span>Không phải hệ thống chính thức · ${new Date().getFullYear()}</span></footer></div></div>`;
   applyTableFilters();
   syncChangeType();
@@ -778,8 +791,8 @@ function applyTableFilters(){
       footer=document.createElement('div');footer.className='table-pagination';t.parentElement.after(footer);
     }
     footer.innerHTML=`<span>${matched.length?`${(page-1)*size+1}–${Math.min(page*size,matched.length)}`:'0'} / ${matched.length} bản ghi</span>
-      <div class="pager-actions"><button type="button" data-action="table-page" data-id="${esc(t.id)}" data-direction="prev" ${page===1?'disabled':''} aria-label="Previous page">${icon('chevron')}</button>
-      <span>Trang ${page}/${max}</span><button type="button" data-action="table-page" data-id="${esc(t.id)}" data-direction="next" ${page===max?'disabled':''} aria-label="Next page">${icon('chevron')}</button></div>`;
+      <div class="pager-actions"><button type="button" data-action="table-page" data-id="${esc(t.id)}" data-direction="prev" ${page===1?'disabled':''} aria-label="Trang trước">${icon('chevron')}</button>
+      <span>Trang ${page}/${max}</span><button type="button" data-action="table-page" data-id="${esc(t.id)}" data-direction="next" ${page===max?'disabled':''} aria-label="Trang tiếp">${icon('chevron')}</button></div>`;
     const next=footer.nextElementSibling;
     if(!matched.length){
       if(!next?.classList.contains('filter-empty')){const div=document.createElement('div');div.className='filter-empty';div.textContent='Không có dữ liệu phù hợp';footer.after(div);}
@@ -797,10 +810,10 @@ function applyTableFilters(){
     else if(n&&message?.classList.contains('filter-empty'))message.remove();
   });
 }
-function openModal(html,title='Dialog'){
+function openModal(html,title='Hộp thoại'){
   lastFocus=document.activeElement;
-  modal.innerHTML=`<div class="dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dialog-top"><span class="eyebrow">CAMPUS HOUSING</span>
-    <button type="button" class="dialog-close" data-action="close-modal" aria-label="Close dialog">×</button></div>${html}</div>`;
+  modal.innerHTML=`<div class="dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dialog-top"><span class="eyebrow">KTX KHU A</span>
+    <button type="button" class="dialog-close" data-action="close-modal" aria-label="Đóng hộp thoại">×</button></div>${html}</div>`;
   modal.hidden=false;document.body.classList.add('modal-open');
   (modal.querySelector('input,select,textarea,button')||modal.querySelector('.dialog'))?.focus();
 }
@@ -808,65 +821,65 @@ function closeModal(){modal.hidden=true;modal.innerHTML='';document.body.classLi
 function reviewDialog(id,decision){
   const a=state.applications.find(x=>x.id===Number(id));if(!a)return;
   const available=state.rooms.filter(r=>r.active&&r.available>0);
-  const roomChoices=available.map(r=>[r.id,`${r.code} · Building ${r.building} · ${r.available} free`]);
+  const roomChoices=available.map(r=>[r.id,`${r.code} · Tòa ${r.building} · còn ${r.available} giường`]);
   roomChoices.sort((x,y)=>Number(y[0]===a.preferred_room_id)-Number(x[0]===a.preferred_room_id));
   const isApprove=decision==='approve';
   openModal(`<h2>${isApprove?'Xét duyệt hồ sơ':'Từ chối hồ sơ'}</h2>
-    <p class="modal-sub">${esc(a.student_name)} · Submitted ${date(a.created_at)}</p>
-    <div class="detail-grid"><div><span>Preferred room</span><strong>${esc(a.preferred_room_code||'Không chọn phòng')}</strong></div><div><span>Student note</span><strong>${esc(a.note||'—')}</strong></div></div>
-    ${isApprove&&!available.length?`<div class="notice">No beds are available. Update a room before approving.</div>`:''}
+    <p class="modal-sub">${esc(a.student_name)} · Gửi lúc ${date(a.created_at)}</p>
+    <div class="detail-grid"><div><span>Nguyện vọng phòng</span><strong>${esc(a.preferred_room_code||'Không chọn phòng')}</strong></div><div><span>Ghi chú sinh viên</span><strong>${esc(a.note||'—')}</strong></div></div>
+    ${isApprove&&!available.length?`<div class="notice">Hiện không còn giường trống nào. Vui lòng cập nhật hoặc thêm phòng trước khi duyệt.</div>`:''}
     <form id="decision-form" class="form" data-id="${a.id}" data-decision="${decision}">
-      ${isApprove?select('room_id','Assign room',roomChoices,a.preferred_room_id||'','required'):''}
-      ${textarea('review_note',isApprove?'Ghi chú duyệt (không bắt buộc)':'Reason for rejection','maxlength="1000" rows="3" '+(isApprove?'':'required minlength="3"'))}
-      <div class="dialog-actions">${action('close-modal','Hủy','secondary')}<button type="submit" class="btn ${isApprove?'primary':'danger-btn'}" ${isApprove&&!available.length?'disabled':''}>${isApprove?'Approve & assign':'Từ chối hồ sơ'}</button></div>
-    </form>`, isApprove?'Approve application':'Từ chối hồ sơ');
+      ${isApprove?select('room_id','Xếp vào phòng',roomChoices,a.preferred_room_id||'','required'):''}
+      ${textarea('review_note',isApprove?'Ghi chú duyệt (không bắt buộc)':'Lý do từ chối','maxlength="1000" rows="3" '+(isApprove?'':'required minlength="3"'))}
+      <div class="dialog-actions">${action('close-modal','Hủy','secondary')}<button type="submit" class="btn ${isApprove?'primary':'danger-btn'}" ${isApprove&&!available.length?'disabled':''}>${isApprove?'Duyệt & xếp phòng':'Từ chối hồ sơ'}</button></div>
+    </form>`, isApprove?'Xét duyệt hồ sơ':'Từ chối hồ sơ');
 }
 function applicationDetails(id){
   const a=state.applications.find(x=>x.id===Number(id));if(!a)return;
-  openModal(`<h2>Application #${a.id}</h2><div class="detail-grid"><div><span>Student</span><strong>${esc(a.student_name)}</strong></div>
-    <div><span>Status</span>${statusApplication(a)}</div><div><span>Preferred room</span><strong>${esc(a.preferred_room_code||'—')}</strong></div>
-    <div><span>Assigned room</span><strong>${esc(a.assigned_room||'—')}</strong></div><div><span>Note</span><strong>${esc(a.note||'—')}</strong></div>
-    <div><span>Review note</span><strong>${esc(a.review_note||'—')}</strong></div></div>
-    <div class="dialog-actions">${action('close-modal','Close','secondary')}</div>`,'Application details');
+  openModal(`<h2>Hồ sơ đăng ký #${a.id}</h2><div class="detail-grid"><div><span>Sinh viên</span><strong>${esc(a.student_name)}</strong></div>
+    <div><span>Trạng thái</span>${statusApplication(a)}</div><div><span>Nguyện vọng phòng</span><strong>${esc(a.preferred_room_code||'—')}</strong></div>
+    <div><span>Phòng được xếp</span><strong>${esc(a.assigned_room||'—')}</strong></div><div><span>Ghi chú sinh viên</span><strong>${esc(a.note||'—')}</strong></div>
+    <div><span>Ghi chú xét duyệt</span><strong>${esc(a.review_note||'—')}</strong></div></div>
+    <div class="dialog-actions">${action('close-modal','Đóng','secondary')}</div>`,'Chi tiết hồ sơ');
 }
 function roomDialog(id=''){
   const r=state.rooms.find(x=>x.id===Number(id));
-  openModal(`<h2>${r?'Edit room':'Thêm phòng'}</h2><p class="modal-sub">${r?`Room ${esc(r.code)} · ${r.occupied} currently assigned`:'Register a room in the inventory.'}</p>
+  openModal(`<h2>${r?'Chỉnh sửa phòng':'Thêm phòng'}</h2><p class="modal-sub">${r?`Phòng ${esc(r.code)} · đang có ${r.occupied} sinh viên nội trú`:'Thêm phòng mới vào danh mục quản lý.'}</p>
     <form id="room-form" class="form" data-id="${r?.id||''}">
     ${r?'':field('code','Mã phòng','text','','required maxlength="20" placeholder="A103"')}
     <div class="form-cols">${field('building','Tòa nhà','text',r?.building||'','required maxlength="40"')}${field('floor','Tầng','number',r?.floor??1,'required min="0" max="100"')}</div>
     <div class="form-cols">${field('capacity','Công suất phòng ở','number',r?.capacity??2,'required min="1" max="20"')}
-      ${r?select('active','Tình trạng',[['true','Active'],['false','Tạm dừng']],String(r.active)):''}</div>
-    ${r?'<p class="field-help">Rooms with assigned students cannot be deactivated or reduced below occupancy.</p>':''}
-    <div class="dialog-actions">${action('close-modal','Hủy','secondary')}<button type="submit" class="btn primary">${r?'Save changes':'Thêm phòng'}</button></div></form>`,'Room details');
+      ${r?select('active','Tình trạng',[['true','Hoạt động'],['false','Tạm dừng']],String(r.active)):''}</div>
+    ${r?'<p class="field-help">Không thể tạm dừng phòng đang có sinh viên ở hoặc giảm sức chứa xuống thấp hơn số người hiện tại.</p>':''}
+    <div class="dialog-actions">${action('close-modal','Hủy','secondary')}<button type="submit" class="btn primary">${r?'Lưu thay đổi':'Thêm phòng'}</button></div></form>`,'Thông tin phòng');
 }
 function confirmDialog(title,message,actionName,id,confirmText){
   openModal(`<h2>${esc(title)}</h2><p class="modal-sub">${esc(message)}</p>
-    <div class="dialog-actions">${action('close-modal','Keep','secondary')}${action(actionName,confirmText,'danger-btn',id)}</div>`,title);
+    <div class="dialog-actions">${action('close-modal','Quay lại','secondary')}${action(actionName,confirmText,'danger-btn',id)}</div>`,title);
 }
 async function ticketDialog(id){
   const r=state.requests.find(x=>x.id===Number(id));if(!r)return;
   const {messages}=await api(`/api/requests/${r.id}/messages`);
   const staff=state.user.role==='staff';
-  openModal(`<h2>${esc(r.title)}</h2><p class="modal-sub">Request #${r.id} · ${esc(label(r.category))} · Submitted ${date(r.created_at)}</p>
-    <div class="detail-grid ticket-meta"><div><span>Student</span><strong>${esc(r.student_name)}</strong></div><div><span>Status</span>${badge(r.status)}</div>
-      <div><span>Priority</span>${badge(r.priority)}</div><div><span>Assigned staff</span><strong>${esc(r.assignee_name||'Chưa phân công')}</strong></div></div>
+  openModal(`<h2>${esc(r.title)}</h2><p class="modal-sub">Yêu cầu #${r.id} · ${esc(label(r.category))} · Gửi lúc ${date(r.created_at)}</p>
+    <div class="detail-grid ticket-meta"><div><span>Sinh viên</span><strong>${esc(r.student_name)}</strong></div><div><span>Trạng thái</span>${badge(r.status)}</div>
+      <div><span>Mức ưu tiên</span>${badge(r.priority)}</div><div><span>Cán bộ phụ trách</span><strong>${esc(r.assignee_name||'Chưa phân công')}</strong></div></div>
     <div class="ticket-description">${esc(r.description)}</div>
-    ${r.resolution_note?`<div class="resolution"><strong>Resolution</strong><p>${esc(r.resolution_note)}</p></div>`:''}
+    ${r.resolution_note?`<div class="resolution"><strong>Kết quả xử lý</strong><p>${esc(r.resolution_note)}</p></div>`:''}
     ${!staff&&r.status==='resolved'?(r.feedback_rating?
       `<div class="feedback-done"><strong>Đã đánh giá ${'★'.repeat(Number(r.feedback_rating))}${'☆'.repeat(5-Number(r.feedback_rating))}</strong><p>${esc(r.feedback_comment||'Cảm ơn bạn đã đánh giá dịch vụ.')}</p></div>`:
       `<form id="feedback-form" data-id="${r.id}" class="form feedback-form"><h3>Đánh giá chất lượng xử lý</h3><p class="field-help">Yêu cầu đã hoàn tất. Hãy chia sẻ mức độ hài lòng của bạn.</p>${select('rating','Mức độ hài lòng',[[5,'★★★★★ · Rất hài lòng'],[4,'★★★★☆ · Hài lòng'],[3,'★★★☆☆ · Bình thường'],[2,'★★☆☆☆ · Chưa hài lòng'],[1,'★☆☆☆☆ · Rất chưa hài lòng']],5)}${textarea('feedback_comment','Góp ý (không bắt buộc)','maxlength="500" rows="2" placeholder="Chia sẻ đánh giá của bạn"')}<button type="submit" class="btn primary">Gửi đánh giá</button></form>`):''}
 
-    ${staff?`<form class="form ticket-management" id="ticket-form" data-id="${r.id}"><h3>Manage request</h3>
+    ${staff?`<form class="form ticket-management" id="ticket-form" data-id="${r.id}"><h3>Cập nhật xử lý yêu cầu</h3>
       <div class="form-cols">${select('ticket_status','Trạng thái',optionsOf(['open','in_progress','resolved']),r.status)}
         ${select('ticket_priority','Mức ưu tiên',optionsOf(['low','normal','high']),r.priority)}</div>
-      ${select('assigned_to','Phụ trách',[['','Chưa xếp phòng'],...state.staff.map(s=>[s.id,s.name])],r.assigned_to||'')}
-      ${textarea('resolution_note','Resolution note (required when resolved)','maxlength="1000" rows="2"',r.resolution_note||'')}
-      <div><button class="btn primary" type="submit">Save request</button></div></form>`:''}
-    <div class="conversation"><h3>Conversation</h3><div class="message-list">${messages.length?messages.map(m=>`<div class="message ${m.author_role==='staff'?'from-staff':''}">
-      <div><strong>${esc(m.author_name)}</strong><span>${date(m.created_at)}</span></div><p>${esc(m.message)}</p></div>`).join(''):empty('No replies yet','Messages between the student and residence office appear here.')}</div>
-      <form id="message-form" data-id="${r.id}" class="form">${textarea('message','Reply','required minlength="2" maxlength="1000" rows="2" placeholder="Write an update or question"')}
-        <div><button type="submit" class="btn secondary">Send reply</button></div></form></div>`,'Service request');
+      ${select('assigned_to','Phụ trách',[['','Chưa phân công'],...state.staff.map(s=>[s.id,s.name])],r.assigned_to||'')}
+      ${textarea('resolution_note','Ghi chú kết quả xử lý (bắt buộc khi chọn Hoàn tất)','maxlength="1000" rows="2"',r.resolution_note||'')}
+      <div><button class="btn primary" type="submit">Lưu cập nhật</button></div></form>`:''}
+    <div class="conversation"><h3>Trao đổi</h3><div class="message-list">${messages.length?messages.map(m=>`<div class="message ${m.author_role==='staff'?'from-staff':''}">
+      <div><strong>${esc(m.author_name)}</strong><span>${date(m.created_at)}</span></div><p>${esc(m.message)}</p></div>`).join(''):empty('Chưa có trao đổi','Tin nhắn giữa sinh viên và ban quản lý sẽ hiển thị tại đây.')}</div>
+      <form id="message-form" data-id="${r.id}" class="form">${textarea('message','Nội dung phản hồi','required minlength="2" maxlength="1000" rows="2" placeholder="Nhập thông tin cập nhật hoặc câu hỏi"')}
+        <div><button type="submit" class="btn secondary">Gửi phản hồi</button></div></form></div>`,'Chi tiết yêu cầu Một cửa');
 }
 function csvCell(value){
   let s=String(value??'').replace(/\s+/g,' ').trim();
@@ -876,7 +889,7 @@ function csvCell(value){
 function exportTable(id,filename){
   const table=document.getElementById(id);if(!table)return showToast('Không có dữ liệu để xuất.',true);
   const headers=[...table.querySelectorAll('thead th')];
-  const included=headers.map((th,i)=>/^(Action|Manage)$/i.test(th.textContent.trim())?null:i).filter(i=>i!==null);
+  const included=headers.map((th,i)=>/^(Action|Manage|Thao tác|Quản lý|Chi tiết)$/i.test(th.textContent.trim())?null:i).filter(i=>i!==null);
   const panel=table.closest('.panel')||document;
   const q=panel.querySelector('.table-search')?.value?.toLowerCase().trim()||'';
   const f=panel.querySelector('.table-filter')?.value||'';
@@ -907,7 +920,7 @@ async function submit(form){
     const {user}=await api('/api/me','PATCH',{name:d.profile_name});state.user=user;
   }
   else if(form.id==='password-form'){
-    await api('/api/me/password','POST',d);form.reset();showToast('Password updated. Other sessions were signed out.');return;
+    await api('/api/me/password','POST',d);form.reset();showToast('Đã cập nhật mật khẩu. Các phiên đăng nhập khác đã được đăng xuất.');return;
   }
   else if(form.id==='decision-form'){
     await api(`/api/applications/${form.dataset.id}/decision`,'POST',{
@@ -946,14 +959,14 @@ async function submit(form){
   else if(form.id==='ticket-form'){
     await api(`/api/requests/${form.dataset.id}`,'PATCH',{
       status:d.ticket_status,priority:d.ticket_priority,assigned_to:d.assigned_to||null,resolution_note:d.resolution_note||''});
-    await loadData();await ticketDialog(form.dataset.id);showToast('Request updated.');return;
+    await loadData();await ticketDialog(form.dataset.id);showToast('Đã cập nhật yêu cầu.');return;
   }
   else if(form.id==='message-form'){
     await api(`/api/requests/${form.dataset.id}/messages`,'POST',{message:d.message});
-    await loadData();await ticketDialog(form.dataset.id);showToast('Reply sent.');return;
+    await loadData();await ticketDialog(form.dataset.id);showToast('Đã gửi phản hồi.');return;
   }
   else return;
-  await loadData();showToast('Changes saved.');
+  await loadData();showToast('Đã lưu thay đổi.');
 }
 async function handleClick(button){
   const name=button.dataset.action,id=button.dataset.id;
@@ -1018,36 +1031,36 @@ async function handleClick(button){
   if(name==='new-announcement'||name==='edit-announcement')return announcementDialog(name==='new-announcement'?'':id);
   if(name==='set-announcement-status'){
     const a=state.announcements.find(x=>x.id===Number(id));if(!a)return;
-    return confirmDialog(a.status==='published'?'Archive announcement':'Republish announcement',
-      a.status==='published'?'Archived notices will no longer appear to residents.':'This announcement will be visible to its audience again.',
+    return confirmDialog(a.status==='published'?'Lưu trữ thông báo':'Đăng lại thông báo',
+      a.status==='published'?'Thông báo sau khi lưu trữ sẽ không còn hiển thị với sinh viên.':'Thông báo này sẽ hiển thị trở lại cho đối tượng đã chọn.',
       'confirm-announcement-status',id,a.status==='published'?'Lưu trữ':'Đăng lại');
   }
   if(name==='confirm-announcement-status'){
     const a=state.announcements.find(x=>x.id===Number(id));if(!a)return;
     await api(`/api/announcements/${id}/status`,'POST',{status:a.status==='published'?'archived':'published'});
-    closeModal();await loadData();showToast('Announcement updated.');return;
+    closeModal();await loadData();showToast('Đã cập nhật trạng thái thông báo.');return;
   }
   if(name==='change-details')return changeDialog(id);
   if(name==='room-roster')return roomRoster(id);
   if(name==='student-details')return studentDetails(id);
-  if(name==='cancel-change')return confirmDialog('Cancel housing change','You can submit another housing request after cancelling this one.',
-    'confirm-cancel-change',id,'Cancel request');
+  if(name==='cancel-change')return confirmDialog('Hủy yêu cầu chuyển / trả phòng','Sau khi hủy, bạn có thể gửi lại một yêu cầu chuyển hoặc trả phòng mới.',
+    'confirm-cancel-change',id,'Hủy yêu cầu');
   if(name==='confirm-cancel-change'){
     await api(`/api/housing-changes/${id}/cancel`,'POST',{});
-    closeModal();await loadData();showToast('Request cancelled.');return;
+    closeModal();await loadData();showToast('Đã hủy yêu cầu.');return;
   }
   if(name==='close-modal')return closeModal();
   if(name==='new-room'||name==='edit-room')return roomDialog(name==='new-room'?'':id);
   if(name==='approve'||name==='reject')return reviewDialog(id,name);
   if(name==='application-details')return applicationDetails(id);
   if(name==='open-ticket')return ticketDialog(id);
-  if(name==='checkout')return confirmDialog('Check out student','This action releases the assigned bed and records the check-out in history.','confirm-checkout',id,'Confirm check-out');
-  if(name==='cancel-application')return confirmDialog('Withdraw application','You can apply again after withdrawal. This action cannot be undone.','confirm-withdraw',id,'Withdraw application');
+  if(name==='checkout')return confirmDialog('Xác nhận sinh viên trả phòng','Thao tác này sẽ giải phóng giường đang ở và lưu vào lịch sử trả phòng.','confirm-checkout',id,'Xác nhận trả phòng');
+  if(name==='cancel-application')return confirmDialog('Rút hồ sơ đăng ký','Bạn có thể nộp lại hồ sơ mới sau khi rút. Thao tác này không thể hoàn tác.','confirm-withdraw',id,'Rút hồ sơ');
   if(name==='confirm-checkout'){
-    await api(`/api/allocations/${id}`,'DELETE');closeModal();await loadData();showToast('Check-out recorded.');return;
+    await api(`/api/allocations/${id}`,'DELETE');closeModal();await loadData();showToast('Đã ghi nhận trả phòng.');return;
   }
   if(name==='confirm-withdraw'){
-    await api(`/api/applications/${id}/cancel`,'POST',{});closeModal();await loadData();showToast('Application withdrawn.');return;
+    await api(`/api/applications/${id}/cancel`,'POST',{});closeModal();await loadData();showToast('Đã rút hồ sơ đăng ký.');return;
   }
   if(name==='notification-open'){
     const n=state.notifications.find(n=>n.id===Number(id));if(!n)return;
@@ -1126,7 +1139,7 @@ window.addEventListener('hashchange',async()=>{
     const {user}=await api('/api/me');
     if(user){state.user=user;state.view=location.hash.slice(1)||'overview';await loadData();}
     else renderAuth();
-  }catch(error){root.innerHTML=`<main class="startup-error"><h1>Unable to connect</h1>
-    <p>${esc(error.message)}</p><p>Check the Neon connection and server deployment logs.</p>
-    <button type="button" class="btn primary" data-action="refresh">Try again</button></main>`;}
+  }catch(error){root.innerHTML=`<main class="startup-error"><h1>Không thể kết nối máy chủ</h1>
+    <p>${esc(error.message)}</p><p>Vui lòng kiểm tra kết nối cơ sở dữ liệu Neon và nhật ký triển khai máy chủ.</p>
+    <button type="button" class="btn primary" data-action="refresh">Thử lại</button></main>`;}
 })();

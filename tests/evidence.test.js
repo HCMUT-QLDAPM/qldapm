@@ -28,19 +28,19 @@ test('CO3011 full category coverage, with no seeded evidence',()=>{
 });
 test('validation prevents invented/invalid field data and malformed dates',()=>{
   const correct=validateEvidence(example());assert.equal(correct.data.actual_hours,8);
-  bad(()=>validateEvidence({...example(),kind:'unknown'}),/Unknown/);
-  bad(()=>validateEvidence(example({week_start:'2026-02-30'})),/invalid date/i);
-  bad(()=>validateEvidence(example({planned_hours:-2})),/invalid number/);
-  bad(()=>validateEvidence(example({random_field:'invalid'})),/Unknown/);
-  bad(()=>validateEvidence({...example(),title:'x'}),/Title/);
-  bad(()=>validateEvidence({...example(),supersedes_id:'!'}),/revision/);
-  bad(()=>validateEvidence({kind:'risk',title:'Risk 1',data:{risk_id:'R01',description:'A risk',probability:6,impact:5,owner:'Dev',mitigation:'Plan',contingency:'Backup',status:'open'}}),/invalid number/);
+  bad(()=>validateEvidence({...example(),kind:'unknown'}),/không tồn tại/i);
+  bad(()=>validateEvidence(example({week_start:'2026-02-30'})),/ngày tháng không hợp lệ/i);
+  bad(()=>validateEvidence(example({planned_hours:-2})),/số không hợp lệ/i);
+  bad(()=>validateEvidence(example({random_field:'invalid'})),/không tồn tại/i);
+  bad(()=>validateEvidence({...example(),title:'x'}),/Tiêu đề/);
+  bad(()=>validateEvidence({...example(),supersedes_id:'!'}),/sửa đổi/);
+  bad(()=>validateEvidence({kind:'risk',title:'Risk 1',data:{risk_id:'R01',description:'A risk',probability:6,impact:5,owner:'Dev',mitigation:'Plan',contingency:'Backup',status:'open'}}),/số không hợp lệ/i);
 });
 test('baseline approval requires identifiable reviewer; syntax and data are checked',()=>{
   const base={kind:'baseline',title:'Baseline proposal V1.0',data:{version:'V1.0',status:'draft',scope:'Minimal accommodation system',schedule:'Weeks 1–8',planned_hours:120,quality:'Pass acceptance tests'}};
   assert.equal(validateEvidence(base).data.version,'V1.0');
-  bad(()=>validateEvidence({...base,data:{...base.data,version:'Final'}}),/Version/);
-  bad(()=>validateEvidence({...base,data:{...base.data,status:'approved'}}),/reviewer/i);
+  bad(()=>validateEvidence({...base,data:{...base.data,version:'Final'}}),/Phiên bản/);
+  bad(()=>validateEvidence({...base,data:{...base.data,status:'approved'}}),/người chấp thuận/i);
   assert.equal(validateEvidence({...base,data:{...base.data,status:'approved',approved_by:'Course client',approved_on:'2026-11-17'}}).data.status,'approved');
 });
 test('ZIP exports all typed CSV and JSON with sanitization, report and manifests',()=>{

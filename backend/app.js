@@ -39,7 +39,7 @@ export function createApp(adapter = neonAdapter) {
       const origin = req.get('origin');
       const host = req.get('host');
       if (origin && origin !== `https://${host}` && origin !== `http://${host}`) {
-        return res.status(403).json({ error: 'Cross-origin request blocked.' });
+        return res.status(403).json({ error: 'Yêu cầu khác nguồn (cross-origin) đã bị chặn.' });
       }
       // Requests without Origin (CLI clients) still require authentication and permissions.
     }
@@ -58,9 +58,9 @@ export function createApp(adapter = neonAdapter) {
   });
   app.use('/api', (req, res, next) => {
     if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.path !== '/auth/logout' && !/^\/evidence\/\d+\/file$/.test(req.path)) {
-      if (!req.is('application/json')) return res.status(415).json({ error: 'Content-Type must be application/json.' });
+      if (!req.is('application/json')) return res.status(415).json({ error: 'Định dạng Content-Type phải là application/json.' });
       if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
-        return res.status(400).json({ error: 'Expected a JSON object.' });
+        return res.status(400).json({ error: 'Dữ liệu gửi lên phải là đối tượng JSON hợp lệ.' });
       }
     }
     next();
@@ -85,7 +85,7 @@ export function createApp(adapter = neonAdapter) {
   registerRoomInspectionsRoutes(app, context);
   registerEvidenceRoutes(app, context);
 
-  app.use('/api', (_req, res) => res.status(404).json({ error:'API endpoint not found.' }));
+  app.use('/api', (_req, res) => res.status(404).json({ error:'Không tìm thấy đường dẫn API.' }));
   app.use(express.static(PUBLIC, { index:'index.html', dotfiles:'deny' }));
   app.get('/', (_req, res) => res.sendFile(path.join(PUBLIC, 'index.html')));
   app.use((error, _req, res, _next) => {
@@ -93,12 +93,12 @@ export function createApp(adapter = neonAdapter) {
       return res.status(error.status).json({ error:error.message });
     }
     if (['23505','23514','23503','23502'].includes(error.code)) {
-      return res.status(409).json({ error:'Conflicting or invalid record.' });
+      return res.status(409).json({ error:'Dữ liệu bị xung đột hoặc không hợp lệ.' });
     }
-    if (error.type === 'entity.parse.failed') return res.status(400).json({ error:'Invalid JSON body.' });
-    if (error.type === 'entity.too.large') return res.status(413).json({ error:'Request body too large.' });
+    if (error.type === 'entity.parse.failed') return res.status(400).json({ error:'Nội dung JSON không hợp lệ.' });
+    if (error.type === 'entity.too.large') return res.status(413).json({ error:'Dữ liệu gửi lên vượt quá dung lượng cho phép.' });
     console.error('Unexpected API error:', error);
-    return res.status(500).json({ error:'Unexpected server error. Check the deployment logs.' });
+    return res.status(500).json({ error:'Lỗi máy chủ ngoài dự kiến. Vui lòng thử lại sau.' });
   });
   return app;
 }
