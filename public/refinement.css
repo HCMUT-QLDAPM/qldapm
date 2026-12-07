@@ -176,6 +176,7 @@ kbd{font-family:inherit;border:1px solid #e1e6e9;border-bottom-color:#cbd4d9;bor
 .info-list>div{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #edf2f3;padding:11px 0;font-size:.82rem}
 .info-list>div:first-child{padding-top:0}.info-list>div:last-child{padding-bottom:0;border-bottom:0}
 .info-list span{color:#81929d}.info-list strong{color:#425562}
+.info-list+.field-help{margin-top:14px;line-height:1.55}
 .support-note{font-size:.81rem;color:#788995;background:#edf4f6;border:1px solid #e0ebed;padding:18px;border-radius:9px}
 .support-note strong{color:#345b66;font-size:.85rem}.support-note p{margin-top:6px}
 /* Application and change flow */
